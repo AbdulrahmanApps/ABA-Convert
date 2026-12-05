@@ -81,8 +81,8 @@ static class SelfTest
 
         await Test("update version compare", () =>
         {
-            Check(Updates.Compare("v2.0.9", new Version(2, 0, 3)).Available, "newer not detected");
-            Check(!Updates.Compare("v2.0.3", new Version(2, 0, 3)).Available, "same version flagged");
+            Check(Updates.Evaluate("v2.0.9", new Version(2, 0, 3)).Available, "newer not detected");
+            Check(!Updates.Evaluate("v2.0.3", new Version(2, 0, 3)).Available, "same version flagged");
             return Task.CompletedTask;
         });
 
