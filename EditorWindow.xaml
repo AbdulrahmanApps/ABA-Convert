@@ -15,7 +15,7 @@
         <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
           <Image x:Name="Preview" Stretch="Uniform"/>
           <Canvas x:Name="Overlay" Background="Transparent" Cursor="Cross" MouseLeftButtonDown="StartSelect" MouseMove="DragSelect" MouseLeftButtonUp="EndSelect">
-            <Rectangle x:Name="Selection" Stroke="{StaticResource Accent}" StrokeThickness="2" StrokeDashArray="4,2" Fill="#330B5CF5" Visibility="Collapsed"/>
+            <Rectangle x:Name="Selection" Stroke="{StaticResource Accent}" StrokeThickness="2" StrokeDashArray="4,2" Fill="#330A7CF0" Visibility="Collapsed"/>
           </Canvas>
         </Grid>
       </Border>

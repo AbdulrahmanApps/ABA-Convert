@@ -1,33 +1,26 @@
+<img src="logo.png" width="96" alt="ABA Convert logo">
+
 # ABA Convert
 
-Offline file converter for Windows 10/11.
+Hi, and welcome! ABA Convert is a small Windows app I put together for those everyday moments when you have a file in one format and need it in another.
 
-![Convert page](screenshots/2-convert.png)
+Drop your files in, pick what you want them to become, and you're done. If a picture needs a quick crop or a turn first, you can do that on the way. Everything happens on your own computer, so your files stay with you.
 
-## Download
+![ABA Convert](screenshots/2-convert.png)
 
-Get `ABA-Convert.exe` from the [latest release](../../releases/latest). No .NET install is needed. The exe is unsigned, so Windows SmartScreen may warn you.
+## What it's good for
 
-## Features
+- Turning pictures into other picture types, or into a PDF
+- Getting the pages of a PDF out as images
+- Converting a whole bunch of files in one go
+- Finding things you converted earlier in the history
 
-- Convert many files at once
-- Images to JPG, PNG, PDF, BMP, TIFF, GIF or ICO
-- PDF pages to JPG, PNG, BMP or TIFF
-- TXT to PDF (pages are saved as images)
-- Combine several images into one PDF
-- Edit before converting: crop, rotate, flip, black and white
-- Resize and JPEG quality options
-- History: open, show in folder, convert again, delete to Recycle Bin
-- Optional default save location
-- Check for updates from Settings
-- Existing files are never overwritten
+## Getting it
 
-Animated images use the first frame only.
+Grab the app from the [latest release](../../releases/latest) and open it. There's nothing to set up. Windows might warn you the first time because the app isn't signed.
 
-## Build
+Once you have it, you can check for new versions right from Settings.
 
-Requires the .NET 10 SDK on Windows:
+---
 
-    dotnet publish ABAConvert.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
-
-GitHub Actions builds, tests and releases the exe on every push to `main`.
+Made by Abdulrahman Apps (ABA) · [GitHub](https://github.com/AbdulrahmanApps)

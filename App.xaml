@@ -1,7 +1,7 @@
 <Application x:Class="ABAConvert.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" ShutdownMode="OnMainWindowClose">
   <Application.Resources>
-    <SolidColorBrush x:Key="Accent" Color="#0B5CF5"/>
-    <SolidColorBrush x:Key="AccentSoft" Color="#E8F0FF"/>
+    <SolidColorBrush x:Key="Accent" Color="#0A7CF0"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#E7F2FE"/>
     <SolidColorBrush x:Key="Ink" Color="#111827"/>
     <SolidColorBrush x:Key="Muted" Color="#6B7280"/>
     <SolidColorBrush x:Key="Line" Color="#E5E7EB"/>

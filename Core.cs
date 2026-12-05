@@ -1,6 +1,4 @@
 using System.IO;
-using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 
@@ -98,46 +96,5 @@ public static class PdfWriter
         W($"xref\n0 {offsets.Count + 1}\n0000000000 65535 f \n");
         foreach (var o in offsets) W($"{o:D10} 00000 n \n");
         W($"trailer\n<< /Size {offsets.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
-    }
-}
-
-public record UpdateResult(bool Available, string Message, string? Url);
-
-public static class Updates
-{
-    public const string ReleasesPage = "https://github.com/AbdulrahmanApps/ABA-Convert/releases/latest";
-    const string Api = "https://api.github.com/repos/AbdulrahmanApps/ABA-Convert/releases/latest";
-
-    public static Version Current
-    {
-        get { var v = typeof(Updates).Assembly.GetName().Version!; return new Version(v.Major, v.Minor, Math.Max(v.Build, 0)); }
-    }
-
-    public static UpdateResult Compare(string tag, Version current)
-    {
-        if (!Version.TryParse(tag.TrimStart('v', 'V'), out var latest))
-            return new(false, $"The latest release has an unexpected version: {tag}", ReleasesPage);
-        return latest > current
-            ? new(true, $"Version {latest} is available.", ReleasesPage)
-            : new(false, "You have the latest version.", null);
-    }
-
-    public static async Task<UpdateResult> CheckAsync()
-    {
-        try
-        {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("ABA-Convert");
-            using var response = await http.GetAsync(Api);
-            if (response.StatusCode == HttpStatusCode.NotFound)
-                return new(false, "No public release was found. The download page may require signing in to GitHub.", ReleasesPage);
-            response.EnsureSuccessStatusCode();
-            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            return Compare(json.RootElement.GetProperty("tag_name").GetString() ?? "", Current);
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
-        {
-            return new(false, "Couldn't check for updates. Check your internet connection and try again.", null);
-        }
     }
 }

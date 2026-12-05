@@ -14,6 +14,18 @@ public partial class App : Application
             Shutdown(await SelfTest.RunAsync(Path.GetFullPath(e.Args[1])));
             return;
         }
+        if (e.Args.Length == 3 && e.Args[0] == "--apply-update")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Shutdown(await Updates.ApplyAsync(e.Args[1], int.TryParse(e.Args[2], out var pid) ? pid : 0));
+            return;
+        }
+        if (e.Args.Length == 2 && e.Args[0] == "--updatecheck")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Shutdown(await Updates.LiveTestAsync(Path.GetFullPath(e.Args[1])));
+            return;
+        }
         DispatcherUnhandledException += (_, args) =>
         {
             MessageBox.Show(args.Exception.Message, "ABA Convert", MessageBoxButton.OK, MessageBoxImage.Warning);

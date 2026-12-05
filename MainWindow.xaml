@@ -99,7 +99,7 @@
 
     <!-- Settings -->
     <ScrollViewer x:Name="SettingsPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="28,22">
+      <StackPanel x:Name="SettingsStack" Margin="28,22">
         <TextBlock Style="{StaticResource Title}" Text="Settings" Margin="0,0,0,14"/>
         <Border Style="{StaticResource Card}">
           <StackPanel>
@@ -127,8 +127,10 @@
             <TextBlock x:Name="UpdateText" Style="{StaticResource Hint}" Margin="0,4,0,12"/>
             <StackPanel Orientation="Horizontal">
               <Button x:Name="UpdateButton" Content="Check for updates" Click="CheckUpdates"/>
-              <Button x:Name="DownloadButton" Style="{StaticResource Primary}" Content="Open download page" Click="OpenDownload" Margin="8,0,0,0" Visibility="Collapsed"/>
+              <Button x:Name="InstallButton" Style="{StaticResource Primary}" Content="Download and install" Click="InstallUpdate" Margin="8,0,0,0" Visibility="Collapsed"/>
+              <Button x:Name="PageButton" Content="Open GitHub page" Click="OpenDownload" Margin="8,0,0,0" Visibility="Collapsed"/>
             </StackPanel>
+            <ProgressBar x:Name="UpdateProgress" Height="6" Maximum="1" Margin="0,10,0,0" Foreground="{StaticResource Accent}" Visibility="Collapsed"/>
           </StackPanel>
         </Border>
         <TextBlock Style="{StaticResource Hint}" Text="Your files are converted on this PC and are never uploaded. The internet is only used when you check for updates."/>

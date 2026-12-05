@@ -61,6 +61,7 @@ public partial class MainWindow : Window
             running.Cancel(); e.Cancel = true; Status.Text = "Cancelling. Close the window again in a moment.";
         };
         Closed += (_, _) => { foreach (var q in queue) DeleteTemporary(q); };
+        SettingsStack.Children.Add(Credit.Create());
         ready = true;
         RefreshQueue();
         RefreshHistory();
@@ -469,15 +470,41 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message, "ABA Convert"); }
     }
 
+    UpdateResult? update;
+
     async void CheckUpdates(object sender, RoutedEventArgs e)
     {
         UpdateButton.IsEnabled = false;
-        DownloadButton.Visibility = Visibility.Collapsed;
+        InstallButton.Visibility = PageButton.Visibility = Visibility.Collapsed;
         UpdateText.Text = "Checking…";
-        var result = await Updates.CheckAsync();
-        UpdateText.Text = $"{result.Message} (Installed: {Updates.Current})";
-        DownloadButton.Visibility = result.Url != null ? Visibility.Visible : Visibility.Collapsed;
+        update = await Updates.CheckAsync();
+        UpdateText.Text = $"{update.Message} (Installed: {Updates.Current})";
+        InstallButton.Visibility = update.Available ? Visibility.Visible : Visibility.Collapsed;
         UpdateButton.IsEnabled = true;
+    }
+
+    async void InstallUpdate(object sender, RoutedEventArgs e)
+    {
+        if (update is not { Available: true }) return;
+        if (running != null) { UpdateText.Text = "Wait for the conversion to finish first."; return; }
+        UpdateButton.IsEnabled = InstallButton.IsEnabled = false;
+        UpdateProgress.Visibility = Visibility.Visible;
+        UpdateText.Text = $"Downloading version {update.Latest}…";
+        try
+        {
+            var file = await Updates.DownloadAsync(update, new Progress<double>(v => UpdateProgress.Value = v));
+            if (running != null) throw new InvalidOperationException("A conversion started. Try again when it finishes.");
+            UpdateText.Text = "Restarting…";
+            Updates.StartInstall(file);
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            UpdateText.Text = "Update failed: " + ex.Message;
+            PageButton.Visibility = Visibility.Visible;
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            UpdateButton.IsEnabled = InstallButton.IsEnabled = true;
+        }
     }
 
     void OpenDownload(object sender, RoutedEventArgs e) => Open(Updates.ReleasesPage);

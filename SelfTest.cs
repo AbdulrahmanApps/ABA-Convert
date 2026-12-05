@@ -86,6 +86,26 @@ static class SelfTest
             return Task.CompletedTask;
         });
 
+        await Test("reads a GitHub release", () =>
+        {
+            var json = "{\"tag_name\":\"v9.0.0\",\"assets\":[{\"name\":\"ABA-Convert.exe\",\"browser_download_url\":\"https://example.invalid/a.exe\",\"digest\":\"sha256:AB\"}]}";
+            var r = Updates.FromRelease(json, new Version(2, 0, 4));
+            Check(r.Available && r.Sha256 == "AB" && r.Url!.EndsWith("a.exe"), r.Message);
+            return Task.CompletedTask;
+        });
+
+        await Test("update replaces the old exe", async () =>
+        {
+            var target = Path.Combine(work, "old app.exe");
+            File.WriteAllText(target, "old");
+            var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+            foreach (var a in new[] { "--apply-update", target, "0" }) start.ArgumentList.Add(a);
+            start.Environment["ABA_NO_RESTART"] = "1";
+            using var p = System.Diagnostics.Process.Start(start)!;
+            await p.WaitForExitAsync(new CancellationTokenSource(60000).Token);
+            Check(p.ExitCode == 0 && new FileInfo(target).Length == new FileInfo(Environment.ProcessPath!).Length, "not replaced");
+        });
+
         await Test("screenshots", async () =>
         {
             var main = new MainWindow { Width = 1000, Height = 720, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
@@ -112,6 +132,7 @@ static class SelfTest
             second.Show("history");
             await Shot(second.Root, "3-history");
             second.Show("settings");
+            Check(Credit.IsOn(second.SettingsStack), "credit missing");
             await Shot(second.Root, "4-settings");
             var editor = new EditorWindow(png, new ImageEdit());
             editor.Show();

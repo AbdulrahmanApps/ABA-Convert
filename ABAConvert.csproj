@@ -9,7 +9,10 @@
     <RootNamespace>ABAConvert</RootNamespace>
     <Product>ABA Convert</Product>
     <AssemblyTitle>ABA Convert</AssemblyTitle>
-    <Version>2.0.0</Version>
+    <Version>2.0.4</Version>
+    <Company>Abdulrahman Apps (ABA)</Company>
+    <Authors>Abdulrahman Apps (ABA)</Authors>
+    <Copyright>Made by Abdulrahman Apps (ABA) - github.com/AbdulrahmanApps</Copyright>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
