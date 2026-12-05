@@ -169,17 +169,24 @@ public partial class MainWindow : Window
         return b;
     }
 
-    Border Row(UIElement picture, string title, string detail, params UIElement[] buttons)
+    Border Row(UIElement picture, string title, string detail, bool actionsBelow, params Button[] buttons)
     {
         var dock = new DockPanel();
-        var frame = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(8), Background = (Brush)FindResource("AccentSoft"), Child = picture, ClipToBounds = true };
+        var frame = new Border { Width = 48, Height = 48, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(8), Background = (Brush)FindResource("AccentSoft"), Child = picture, ClipToBounds = true };
         DockPanel.SetDock(frame, Dock.Left); dock.Children.Add(frame);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var b in buttons) actions.Children.Add(b);
-        DockPanel.SetDock(actions, Dock.Right); dock.Children.Add(actions);
+        if (!actionsBelow) { DockPanel.SetDock(actions, Dock.Right); dock.Children.Add(actions); }
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
         text.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = title });
         text.Children.Add(new TextBlock { Text = detail, Style = (Style)FindResource("Hint"), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = detail });
+        if (actionsBelow)
+        {
+            // History rows have many actions, so they get their own line and the file details stay readable.
+            if (buttons.Length > 0) buttons[0].Margin = new Thickness(0);
+            actions.Margin = new Thickness(0, 8, 0, 0);
+            text.Children.Add(actions);
+        }
         dock.Children.Add(text);
         return new Border { Child = dock, Padding = new Thickness(8), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Background = Brushes.White };
     }
@@ -201,11 +208,11 @@ public partial class MainWindow : Window
             UIElement picture = item.Thumb != null
                 ? new Image { Source = Engine.Apply(item.Thumb, item.Edit), Stretch = Stretch.Uniform }
                 : Label(item.Kind == FileKind.Pdf ? "PDF" : "TXT");
-            var buttons = new List<UIElement>();
+            var buttons = new List<Button>();
             if (item.Kind == FileKind.Image) buttons.Add(SmallButton("Edit", () => EditItem(item)));
             buttons.Add(SmallButton("Remove", () => { DeleteTemporary(item); queue.Remove(item); RefreshQueue(); }));
             var detail = $"{(item.Kind == FileKind.Image ? "Image" : item.Kind == FileKind.Pdf ? "PDF" : "Text")}  •  {Size(item.Path)}{(item.Edit.IsEmpty ? "" : "  •  Edited")}";
-            Queue.Children.Add(Row(picture, Path.GetFileName(item.Path), detail, buttons.ToArray()));
+            Queue.Children.Add(Row(picture, Path.GetFileName(item.Path), detail, false, buttons.ToArray()));
         }
         Empty.Visibility = queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         QueueScroll.Visibility = queue.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -389,12 +396,12 @@ public partial class MainWindow : Window
             var reveal = SmallButton("Show in folder", () => Reveal(entry.Output));
             var again = SmallButton("Convert again", () => { Show("convert"); AddFiles([entry.Source]); });
             var delete = SmallButton("Delete file", () => DeleteOutput(entry));
-            var remove = SmallButton("✕", () => { history.Remove(entry); SaveHistory(); RefreshHistory(); });
+            var remove = SmallButton("Remove", () => { history.Remove(entry); SaveHistory(); RefreshHistory(); });
             remove.ToolTip = "Remove from history (keeps the file)";
             open.IsEnabled = reveal.IsEnabled = delete.IsEnabled = exists;
             again.IsEnabled = File.Exists(entry.Source);
             var detail = $"{entry.When:g}  •  {(exists ? Size(entry.Output) : "File moved or deleted")}  •  from {Path.GetFileName(entry.Source)}";
-            var row = Row(Label(entry.Format), Path.GetFileName(entry.Output), detail, open, reveal, again, delete, remove);
+            var row = Row(Label(entry.Format), Path.GetFileName(entry.Output), detail, true, open, reveal, again, delete, remove);
             row.ToolTip = entry.Output;
             HistoryList.Items.Add(row);
         }
