@@ -1,18 +1,477 @@
-using System.IO; using System.Text; using System.Text.Json; using System.Windows; using System.Windows.Controls; using System.Windows.Media; using System.Windows.Media.Imaging; using Microsoft.Win32; using Windows.Data.Pdf; using Windows.Storage; using Windows.Storage.Streams;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
+
 namespace ABAConvert;
-public partial class MainWindow : Window {
- readonly string[] all = ["JPG","PNG","BMP","TIFF","GIF","PDF"]; HashSet<string> enabled = new(); string? path; string kind=""; BitmapSource? original, edited; bool ready; readonly string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ABA Convert","settings.json");
- record Pref(string[] Formats,double Quality);
- public MainWindow(){InitializeComponent(); enabled=new(all); try{var p=JsonSerializer.Deserialize<Pref>(File.ReadAllText(settings));if(p!=null){enabled=new(p.Formats);Quality.Value=p.Quality;}}catch{} foreach(var f in all){var c=new CheckBox{Content=f,IsChecked=enabled.Contains(f)};c.Checked+=(_,_)=>Change(f,true);c.Unchecked+=(_,_)=>Change(f,false);Preferences.Children.Add(c);}ready=true;}
- void Change(string f,bool on){if(on)enabled.Add(f);else enabled.Remove(f);Persist();Refresh();} void QualityChanged(object s,RoutedPropertyChangedEventArgs<double> e){if(ready)Persist();} void Persist(){try{Directory.CreateDirectory(Path.GetDirectoryName(settings)!);File.WriteAllText(settings,JsonSerializer.Serialize(new Pref(enabled.ToArray(),Quality.Value)));}catch(Exception e){Status.Text=e.Message;}}
- void Browse(object s,RoutedEventArgs e){var d=new OpenFileDialog();if(d.ShowDialog()==true)Load(d.FileName);} void OnDrop(object s,DragEventArgs e){if(e.Data.GetData(DataFormats.FileDrop) is string[] a && a.Length>0)Load(a[0]);}
- void Load(string p){path=p;kind="";original=edited=null;Preview.Source=null;try{using var fs=File.OpenRead(p);byte[] b=new byte[8];int n=fs.Read(b);fs.Position=0;if(n>=5&&Encoding.ASCII.GetString(b,0,5)=="%PDF-")kind="PDF";else{try{var decoder=BitmapDecoder.Create(fs,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);original=decoder.Frames[0];original.Freeze();edited=original;kind="Image";ShowImage();}catch{if(Path.GetExtension(p).Equals(".txt",StringComparison.OrdinalIgnoreCase))kind="TXT";}}FileLabel.Text=Path.GetFileName(p)+" • "+(kind==""?"Unsupported format":kind);Status.Text=kind==""?"This file cannot be converted in this version.":"Ready";}catch(Exception e){Status.Text=e.Message;}Refresh();}
- void Refresh(){Formats.Children.Clear();string[] opts=kind switch{"Image"=>["JPG","PNG","BMP","TIFF","GIF","PDF"],"PDF"=>["JPG","PNG","BMP","TIFF"],_=>[]};foreach(var f in opts.Where(enabled.Contains)){var b=new Button{Content=f,MinWidth=90};b.Click+=async(_,_)=>await ConvertTo(f);Formats.Children.Add(b);}}
- void ShowImage(){Preview.Source=edited;if(edited!=null){CropX.Text=CropY.Text="0";CropW.Text=edited.PixelWidth.ToString();CropH.Text=edited.PixelHeight.ToString();}}
- void Transform(Transform t){if(edited==null)return;try{edited=new TransformedBitmap(edited,t);ShowImage();}catch(Exception e){Status.Text=e.Message;}} void RotateLeft(object s,RoutedEventArgs e)=>Transform(new RotateTransform(-90));void RotateRight(object s,RoutedEventArgs e)=>Transform(new RotateTransform(90));void Flip(object s,RoutedEventArgs e)=>Transform(new ScaleTransform(-1,1));void Reset(object s,RoutedEventArgs e){edited=original;ShowImage();} void Crop(object s,RoutedEventArgs e){if(edited==null)return;try{edited=new CroppedBitmap(edited,new Int32Rect(int.Parse(CropX.Text),int.Parse(CropY.Text),int.Parse(CropW.Text),int.Parse(CropH.Text)));ShowImage();}catch{Status.Text="Enter a valid crop rectangle within the image.";}}
- async void SaveImage(object s,RoutedEventArgs e){if(edited!=null)await ConvertTo("PNG");}
- BitmapEncoder Encoder(string f)=>f switch{"JPG"=>new JpegBitmapEncoder{QualityLevel=(int)Quality.Value},"PNG"=>new PngBitmapEncoder(),"BMP"=>new BmpBitmapEncoder(),"TIFF"=>new TiffBitmapEncoder(),"GIF"=>new GifBitmapEncoder(),_=>throw new NotSupportedException()};
- void SaveBitmap(BitmapSource img,string f,string dest){var enc=Encoder(f);enc.Frames.Add(BitmapFrame.Create(img));using var stream=new FileStream(dest,FileMode.CreateNew);enc.Save(stream);}
- async Task ConvertTo(string f){if(path==null)return;var source=path;var img=edited;var type=kind;var d=new SaveFileDialog{FileName=Path.GetFileNameWithoutExtension(source)+"-converted",DefaultExt="."+f.ToLowerInvariant(),Filter=$"{f} file|*.{f.ToLowerInvariant()}",OverwritePrompt=false};if(d.ShowDialog()!=true)return;try{if(File.Exists(d.FileName))throw new IOException("Choose a new filename; existing files are protected.");Tabs.IsEnabled=false;Status.Text="Converting…";if(type=="Image"&&img!=null){if(f=="PDF")WritePdf(img,d.FileName);else SaveBitmap(img,f,d.FileName);}else if(type=="PDF"){var file=await StorageFile.GetFileFromPathAsync(source);var pdf=await PdfDocument.LoadFromFileAsync(file);for(uint i=0;i<pdf.PageCount;i++){using var page=pdf.GetPage(i);using var mem=new InMemoryRandomAccessStream();await page.RenderToStreamAsync(mem);mem.Seek(0);using var reader=new DataReader(mem.GetInputStreamAt(0));await reader.LoadAsync((uint)mem.Size);byte[] bytes=new byte[(int)mem.Size];reader.ReadBytes(bytes);using var ms=new MemoryStream(bytes);var bitmap=BitmapFrame.Create(ms,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);string dest=pdf.PageCount==1?d.FileName:Path.Combine(Path.GetDirectoryName(d.FileName)!,Path.GetFileNameWithoutExtension(d.FileName)+$"-{i+1:D3}"+Path.GetExtension(d.FileName));SaveBitmap(bitmap,f,dest);}}Status.Text="Conversion complete.";}catch(Exception e){Status.Text="Conversion failed: "+e.Message;}finally{Tabs.IsEnabled=true;}}
- void WritePdf(BitmapSource img,string dest){var enc=new JpegBitmapEncoder{QualityLevel=(int)Quality.Value};enc.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(img,PixelFormats.Bgr24,null,0)));using var ms=new MemoryStream();enc.Save(ms);byte[] jpg=ms.ToArray();using var fs=new FileStream(dest,FileMode.CreateNew);var offsets=new List<long>{0};void W(string s){var b=Encoding.ASCII.GetBytes(s);fs.Write(b);}void Obj(int i,string s){offsets.Add(fs.Position);W($"{i} 0 obj\n{s}\nendobj\n");}int w=img.PixelWidth,h=img.PixelHeight;W("%PDF-1.4\n");Obj(1,"<< /Type /Catalog /Pages 2 0 R >>");Obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");Obj(3,$"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");offsets.Add(fs.Position);W($"4 0 obj\n<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {jpg.Length} >>\nstream\n");fs.Write(jpg);W("\nendstream\nendobj\n");string cmd=$"q {w} 0 0 {h} 0 0 cm /Im0 Do Q\n";Obj(5,$"<< /Length {cmd.Length} >>\nstream\n{cmd}endstream");long x=fs.Position;W("xref\n0 6\n0000000000 65535 f \n");foreach(var o in offsets.Skip(1))W($"{o:D10} 00000 n \n");W($"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n");}
+
+public class QueueItem
+{
+    public required string Path { get; init; }
+    public required FileKind Kind { get; init; }
+    public ImageEdit Edit { get; set; } = new();
+    public BitmapSource? Thumb { get; set; }
+    public bool Temporary { get; init; }
+}
+
+public partial class MainWindow : Window
+{
+    readonly Settings settings = Store.LoadSettings();
+    readonly List<HistoryEntry> history = Store.LoadHistory();
+    readonly List<QueueItem> queue = new();
+    CancellationTokenSource? running;
+    string format;
+    bool ready;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        format = settings.LastFormat;
+        Quality.Value = Math.Clamp(settings.Quality, 10, 100);
+        QualityText.Text = $"{Quality.Value:0}%";
+        UseDefault.IsChecked = settings.UseDefaultFolder;
+        OpenAfter.IsChecked = settings.OpenFolderAfter;
+        FolderBox.Text = settings.DefaultFolder;
+        VersionLabel.Text = $"Version {Updates.Current}";
+        UpdateText.Text = $"You are using version {Updates.Current}.";
+        foreach (var f in Engine.AllFormats)
+        {
+            var c = new CheckBox { Content = f, IsChecked = !settings.HiddenFormats.Contains(f), Margin = new Thickness(0, 0, 20, 8) };
+            c.Click += (_, _) =>
+            {
+                settings.HiddenFormats.Remove(f);
+                if (c.IsChecked != true) settings.HiddenFormats.Add(f);
+                SaveSettings(); RefreshOptions();
+            };
+            FormatPrefs.Children.Add(c);
+        }
+        InputBindings.Add(new KeyBinding(new Command(() => { if (running == null) Browse(this, new RoutedEventArgs()); }), Key.O, ModifierKeys.Control));
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && ConvertPage.IsVisible && running == null && !Clipboard.ContainsText())
+            { Paste(this, new RoutedEventArgs()); e.Handled = true; }
+        };
+        Closing += (_, e) =>
+        {
+            if (running == null) return;
+            running.Cancel(); e.Cancel = true; Status.Text = "Cancelling. Close the window again in a moment.";
+        };
+        Closed += (_, _) => { foreach (var q in queue) DeleteTemporary(q); };
+        ready = true;
+        RefreshQueue();
+        RefreshHistory();
+    }
+
+    sealed class Command(Action run) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter) => run();
+    }
+
+    public void Show(string page)
+    {
+        (page == "history" ? NavHistory : page == "settings" ? NavSettings : NavConvert).IsChecked = true;
+    }
+
+    void Navigate(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        ConvertPage.Visibility = NavConvert.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        HistoryPage.Visibility = NavHistory.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = NavSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (HistoryPage.Visibility == Visibility.Visible) RefreshHistory();
+    }
+
+    // ---------- Queue ----------
+
+    void Browse(object sender, RoutedEventArgs e)
+    {
+        var d = new OpenFileDialog { Multiselect = true, Filter = "Supported files|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.ico;*.webp;*.heic;*.jfif;*.pdf;*.txt|All files|*.*" };
+        if (d.ShowDialog(this) == true) AddFiles(d.FileNames);
+    }
+
+    void OnDrop(object sender, DragEventArgs e)
+    {
+        if (running != null || e.Data.GetData(DataFormats.FileDrop) is not string[] items) return;
+        Show("convert");
+        AddFiles(items);
+    }
+
+    public void AddFiles(IEnumerable<string> paths)
+    {
+        int skipped = 0;
+        var files = new List<string>();
+        foreach (var p in paths)
+        {
+            try { if (Directory.Exists(p)) files.AddRange(Directory.GetFiles(p)); else files.Add(p); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { skipped++; }
+        }
+        foreach (var f in files)
+        {
+            if (queue.Any(q => string.Equals(q.Path, f, StringComparison.OrdinalIgnoreCase))) continue;
+            if (!TryAdd(f, false)) skipped++;
+        }
+        RefreshQueue();
+        Status.Text = skipped == 0 ? "" : $"{skipped} item(s) skipped: unsupported or unreadable.";
+    }
+
+    bool TryAdd(string path, bool temporary)
+    {
+        try
+        {
+            if (Engine.Detect(path) is not FileKind kind) return false;
+            var item = new QueueItem { Path = path, Kind = kind, Temporary = temporary };
+            if (kind == FileKind.Image) item.Thumb = Engine.Load(path, 96);
+            queue.Add(item);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException) { return false; }
+    }
+
+    void Paste(object sender, RoutedEventArgs e)
+    {
+        if (!Clipboard.ContainsImage() || Clipboard.GetImage() is not BitmapSource img)
+        {
+            if (Clipboard.ContainsFileDropList()) { AddFiles(Clipboard.GetFileDropList().Cast<string>()); return; }
+            Status.Text = "There is no image on the clipboard."; return;
+        }
+        var dir = Path.Combine(Path.GetTempPath(), "ABA Convert");
+        Directory.CreateDirectory(dir);
+        var file = Paths.Unique(Path.Combine(dir, $"Pasted {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png"));
+        // Clipboard images often arrive with an empty alpha channel, so drop it.
+        Engine.SaveImage(new FormatConvertedBitmap(img, PixelFormats.Bgr32, null, 0), file, new ConvertOptions("PNG", 100, new Resize()));
+        TryAdd(file, true);
+        RefreshQueue();
+        Status.Text = "";
+    }
+
+    static void DeleteTemporary(QueueItem q)
+    {
+        if (!q.Temporary) return;
+        try { File.Delete(q.Path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    void ClearQueue(object sender, RoutedEventArgs e)
+    {
+        queue.ForEach(DeleteTemporary); queue.Clear(); Status.Text = ""; RefreshQueue();
+    }
+
+    Button SmallButton(string text, Action click, bool primary = false)
+    {
+        var b = new Button { Content = text, Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 5, 10, 5) };
+        if (primary) b.Style = (Style)FindResource("Primary");
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    Border Row(UIElement picture, string title, string detail, params UIElement[] buttons)
+    {
+        var dock = new DockPanel();
+        var frame = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(8), Background = (Brush)FindResource("AccentSoft"), Child = picture, ClipToBounds = true };
+        DockPanel.SetDock(frame, Dock.Left); dock.Children.Add(frame);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var b in buttons) actions.Children.Add(b);
+        DockPanel.SetDock(actions, Dock.Right); dock.Children.Add(actions);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
+        text.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = title });
+        text.Children.Add(new TextBlock { Text = detail, Style = (Style)FindResource("Hint"), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = detail });
+        dock.Children.Add(text);
+        return new Border { Child = dock, Padding = new Thickness(8), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(0, 0, 0, 1), Background = Brushes.White };
+    }
+
+    UIElement Label(string text) => new TextBlock { Text = text, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("Accent"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+
+    static string Size(string path)
+    {
+        try { var n = new FileInfo(path).Length; return n >= 1 << 20 ? $"{n / 1048576.0:0.0} MB" : $"{Math.Max(1, n / 1024)} KB"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
+    }
+
+    void RefreshQueue()
+    {
+        Queue.Children.Clear();
+        foreach (var q in queue)
+        {
+            var item = q;
+            UIElement picture = item.Thumb != null
+                ? new Image { Source = Engine.Apply(item.Thumb, item.Edit), Stretch = Stretch.Uniform }
+                : Label(item.Kind == FileKind.Pdf ? "PDF" : "TXT");
+            var buttons = new List<UIElement>();
+            if (item.Kind == FileKind.Image) buttons.Add(SmallButton("Edit", () => EditItem(item)));
+            buttons.Add(SmallButton("Remove", () => { DeleteTemporary(item); queue.Remove(item); RefreshQueue(); }));
+            var detail = $"{(item.Kind == FileKind.Image ? "Image" : item.Kind == FileKind.Pdf ? "PDF" : "Text")}  •  {Size(item.Path)}{(item.Edit.IsEmpty ? "" : "  •  Edited")}";
+            Queue.Children.Add(Row(picture, Path.GetFileName(item.Path), detail, buttons.ToArray()));
+        }
+        Empty.Visibility = queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        QueueScroll.Visibility = queue.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ClearButton.IsEnabled = queue.Count > 0;
+        RefreshOptions();
+    }
+
+    void EditItem(QueueItem item)
+    {
+        var editor = new EditorWindow(item.Path, item.Edit) { Owner = this };
+        if (editor.ShowDialog() == true) { item.Edit = editor.Result; RefreshQueue(); }
+    }
+
+    string[] Available()
+    {
+        IEnumerable<string> list = Engine.AllFormats;
+        foreach (var kind in queue.Select(q => q.Kind).Distinct()) list = list.Intersect(Engine.FormatsFor(kind));
+        return list.Where(f => !settings.HiddenFormats.Contains(f)).ToArray();
+    }
+
+    void RefreshOptions()
+    {
+        OptionsCard.Visibility = queue.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var formats = Available();
+        if (!formats.Contains(format) && formats.Length > 0) format = formats[0];
+        Formats.Children.Clear();
+        foreach (var f in formats)
+        {
+            var chip = new RadioButton { Content = f, Style = (Style)FindResource("Chip"), GroupName = "format", IsChecked = f == format };
+            chip.Checked += (_, _) => { format = f; settings.LastFormat = f; SaveSettings(); RefreshExtras(); };
+            Formats.Children.Add(chip);
+        }
+        if (formats.Length == 0 && queue.Count > 0)
+            Formats.Children.Add(new TextBlock { Style = (Style)FindResource("Hint"), Text = "These files share no output format. Convert them separately, or enable more formats in Settings." });
+        RefreshExtras();
+    }
+
+    void RefreshExtras()
+    {
+        var formats = Available();
+        QualityPanel.Visibility = format is "JPG" or "PDF" ? Visibility.Visible : Visibility.Collapsed;
+        Combine.Visibility = format == "PDF" && queue.Count > 1 && queue.All(q => q.Kind == FileKind.Image) ? Visibility.Visible : Visibility.Collapsed;
+        ResizeBox.IsEnabled = queue.Any(q => q.Kind != FileKind.Text) && format != "ICO";
+        ConvertButton.IsEnabled = running == null && queue.Count > 0 && formats.Contains(format);
+        ConvertButton.Content = queue.Count > 1 ? $"Convert {queue.Count} files" : "Convert";
+        Destination.Text = settings.UseDefaultFolder ? $"Saving to {settings.DefaultFolder}" : "You'll choose where to save.";
+    }
+
+    void QualityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!ready) return;
+        QualityText.Text = $"{Quality.Value:0}%";
+        settings.Quality = Quality.Value;
+        SaveSettings();
+    }
+
+    // ---------- Converting ----------
+
+    bool PickDestinations(List<ConvertItem> items, bool combine, out List<string> destinations)
+    {
+        destinations = new();
+        var ext = "." + format.ToLowerInvariant();
+        var names = combine ? new List<string> { "Combined" } : items.Select(i => Path.GetFileNameWithoutExtension(i.Path)).ToList();
+        string folder;
+        if (settings.UseDefaultFolder) { Directory.CreateDirectory(settings.DefaultFolder); folder = settings.DefaultFolder; }
+        else if (names.Count == 1)
+        {
+            var save = new SaveFileDialog { FileName = names[0] + ext, DefaultExt = ext, AddExtension = true, Filter = $"{format} file|*{ext}", OverwritePrompt = false, Title = "Save as (existing files are kept)" };
+            if (save.ShowDialog(this) != true) return false;
+            destinations.Add(save.FileName); return true;
+        }
+        else
+        {
+            var pick = new OpenFolderDialog { Title = "Choose where to save the converted files" };
+            if (pick.ShowDialog(this) != true) return false;
+            folder = pick.FolderName;
+        }
+        destinations = names.Select(n => Path.Combine(folder, n + ext)).ToList();
+        return true;
+    }
+
+    async void Convert(object sender, RoutedEventArgs e)
+    {
+        if (running != null || queue.Count == 0) return;
+        var items = queue.Select(q => new ConvertItem(q.Path, q.Kind, q.Edit)).ToList();
+        bool combine = Combine.IsVisible && Combine.IsChecked == true;
+        var parts = ((string)((ComboBoxItem)ResizeBox.SelectedItem).Tag).Split(',');
+        var resize = ResizeBox.IsEnabled ? new Resize(int.Parse(parts[0]), int.Parse(parts[1])) : new Resize();
+        var options = new ConvertOptions(format, (int)Quality.Value, resize);
+        List<string> destinations;
+        try { if (!PickDestinations(items, combine, out destinations)) return; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { Status.Text = "Can't use the save folder: " + ex.Message; return; }
+
+        running = new CancellationTokenSource();
+        var token = running.Token;
+        SetBusy(true);
+        var created = new List<string>();
+        var errors = new List<string>();
+        int done = 0;
+        Progress.Maximum = items.Count; Progress.Value = 0;
+        try
+        {
+            if (combine)
+            {
+                Status.Text = "Creating the PDF…";
+                var progress = new Progress<int>(n => Progress.Value = n);
+                var path = await Task.Run(() => Engine.CombinePdf(items, destinations[0], options, token, ((IProgress<int>)progress).Report));
+                created.Add(path); done = items.Count;
+                Record($"{items.Count} images", path);
+            }
+            else
+            {
+                for (int i = 0; i < items.Count; i++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var item = items[i]; var dest = destinations[i];
+                    Status.Text = $"Converting {Path.GetFileName(item.Path)} ({i + 1} of {items.Count})…";
+                    try
+                    {
+                        var made = await Task.Run(() => Engine.ConvertAsync(item, dest, options, token));
+                        foreach (var m in made) { created.Add(m); Record(item.Path, m); }
+                        done++;
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex) { errors.Add($"{Path.GetFileName(item.Path)}: {ex.Message}"); }
+                    Progress.Value = i + 1;
+                }
+            }
+            Status.Text = errors.Count == 0 ? $"Done. {created.Count} file(s) saved." : $"{done} of {items.Count} converted. {errors[0]}";
+        }
+        catch (OperationCanceledException) { Status.Text = $"Cancelled. {created.Count} file(s) saved."; }
+        catch (Exception ex) { Status.Text = "Conversion failed: " + ex.Message; }
+        finally
+        {
+            running.Dispose(); running = null;
+            SetBusy(false);
+            RefreshHistory();
+        }
+        if (settings.OpenFolderAfter && created.Count > 0) Reveal(created[0]);
+    }
+
+    void SetBusy(bool busy)
+    {
+        QueueScroll.IsEnabled = OptionsCard.IsEnabled = QueueButtons.IsEnabled = Empty.IsEnabled = !busy;
+        CancelButton.Visibility = Progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        RefreshExtras();
+    }
+
+    void Cancel(object sender, RoutedEventArgs e) => running?.Cancel();
+
+    // ---------- History ----------
+
+    void Record(string source, string output)
+    {
+        history.Insert(0, new HistoryEntry { Source = source, Output = output, Format = Path.GetExtension(output).TrimStart('.').ToUpperInvariant(), When = DateTime.Now });
+        if (history.Count > 500) history.RemoveRange(500, history.Count - 500);
+        SaveHistory();
+    }
+
+    void SaveHistory()
+    {
+        try { Store.SaveHistory(history); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status.Text = "Couldn't save history: " + e.Message; }
+    }
+
+    void SearchChanged(object sender, TextChangedEventArgs e) => RefreshHistory();
+
+    void RefreshHistory()
+    {
+        var q = Search.Text.Trim();
+        SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var shown = history.Where(h => q.Length == 0 || Path.GetFileName(h.Output).Contains(q, StringComparison.CurrentCultureIgnoreCase)
+            || Path.GetFileName(h.Source).Contains(q, StringComparison.CurrentCultureIgnoreCase) || h.Format.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        HistoryList.Items.Clear();
+        foreach (var h in shown)
+        {
+            var entry = h;
+            bool exists = File.Exists(entry.Output);
+            var open = SmallButton("Open", () => Open(entry.Output), true);
+            var reveal = SmallButton("Show in folder", () => Reveal(entry.Output));
+            var again = SmallButton("Convert again", () => { Show("convert"); AddFiles([entry.Source]); });
+            var delete = SmallButton("Delete file", () => DeleteOutput(entry));
+            var remove = SmallButton("✕", () => { history.Remove(entry); SaveHistory(); RefreshHistory(); });
+            remove.ToolTip = "Remove from history (keeps the file)";
+            open.IsEnabled = reveal.IsEnabled = delete.IsEnabled = exists;
+            again.IsEnabled = File.Exists(entry.Source);
+            var detail = $"{entry.When:g}  •  {(exists ? Size(entry.Output) : "File moved or deleted")}  •  from {Path.GetFileName(entry.Source)}";
+            var row = Row(Label(entry.Format), Path.GetFileName(entry.Output), detail, open, reveal, again, delete, remove);
+            row.ToolTip = entry.Output;
+            HistoryList.Items.Add(row);
+        }
+        HistoryEmpty.Text = shown.Count > 0 ? "" : history.Count == 0 ? "Files you convert will appear here." : "Nothing matches your search.";
+        ClearHistoryButton.IsEnabled = history.Count > 0;
+    }
+
+    void DeleteOutput(HistoryEntry entry)
+    {
+        if (MessageBox.Show(this, $"Move \"{Path.GetFileName(entry.Output)}\" to the Recycle Bin?", "Delete file", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(entry.Output, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            history.Remove(entry); SaveHistory();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { MessageBox.Show(this, e.Message, "Delete file"); }
+        RefreshHistory();
+    }
+
+    void ClearHistory(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, "Clear the whole history? Your converted files are kept.", "Clear history", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        history.Clear(); SaveHistory(); RefreshHistory();
+    }
+
+    void Open(string target)
+    {
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { MessageBox.Show(this, e.Message, "ABA Convert"); }
+    }
+
+    void Reveal(string file)
+    {
+        try { Process.Start("explorer.exe", $"/select,\"{file}\""); }
+        catch (System.ComponentModel.Win32Exception e) { MessageBox.Show(this, e.Message, "ABA Convert"); }
+    }
+
+    // ---------- Settings ----------
+
+    void SaveSettings()
+    {
+        try { Store.SaveSettings(settings); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status.Text = "Couldn't save settings: " + e.Message; }
+    }
+
+    void SettingChanged(object sender, RoutedEventArgs e)
+    {
+        settings.UseDefaultFolder = UseDefault.IsChecked == true;
+        settings.OpenFolderAfter = OpenAfter.IsChecked == true;
+        SaveSettings(); RefreshExtras();
+    }
+
+    void ChooseFolder(object sender, RoutedEventArgs e)
+    {
+        var pick = new OpenFolderDialog { Title = "Default save location" };
+        if (pick.ShowDialog(this) != true) return;
+        settings.DefaultFolder = FolderBox.Text = pick.FolderName;
+        SaveSettings(); RefreshExtras();
+    }
+
+    void OpenDefaultFolder(object sender, RoutedEventArgs e)
+    {
+        try { Directory.CreateDirectory(settings.DefaultFolder); Open(settings.DefaultFolder); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message, "ABA Convert"); }
+    }
+
+    async void CheckUpdates(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        DownloadButton.Visibility = Visibility.Collapsed;
+        UpdateText.Text = "Checking…";
+        var result = await Updates.CheckAsync();
+        UpdateText.Text = $"{result.Message} (Installed: {Updates.Current})";
+        DownloadButton.Visibility = result.Url != null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButton.IsEnabled = true;
+    }
+
+    void OpenDownload(object sender, RoutedEventArgs e) => Open(Updates.ReleasesPage);
 }

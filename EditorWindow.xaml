@@ -1,0 +1,30 @@
+<Window x:Class="ABAConvert.EditorWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Edit image" Icon="app.ico" Width="820" Height="640" MinWidth="680" MinHeight="480" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource Page}" Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
+  <Grid x:Name="Root" Background="{StaticResource Page}">
+    <Grid Margin="18">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <WrapPanel Margin="0,0,0,12">
+        <Button Content="Rotate left" Click="RotateLeft" Margin="0,0,8,0"/>
+        <Button Content="Rotate right" Click="RotateRight" Margin="0,0,8,0"/>
+        <Button Content="Flip" Click="Flip" Margin="0,0,8,0"/>
+        <Button x:Name="CropButton" Content="Crop to selection" Click="Crop" Margin="0,0,16,0" IsEnabled="False"/>
+        <CheckBox x:Name="Gray" Content="Black and white" VerticalAlignment="Center" Click="ToggleGray"/>
+      </WrapPanel>
+      <Border Grid.Row="1" Style="{StaticResource Card}">
+        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Image x:Name="Preview" Stretch="Uniform"/>
+          <Canvas x:Name="Overlay" Background="Transparent" Cursor="Cross" MouseLeftButtonDown="StartSelect" MouseMove="DragSelect" MouseLeftButtonUp="EndSelect">
+            <Rectangle x:Name="Selection" Stroke="{StaticResource Accent}" StrokeThickness="2" StrokeDashArray="4,2" Fill="#330B5CF5" Visibility="Collapsed"/>
+          </Canvas>
+        </Grid>
+      </Border>
+      <DockPanel Grid.Row="2">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Apply" Click="Accept" Padding="26,8" IsDefault="True"/>
+        <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" Margin="0,0,8,0"/>
+        <Button DockPanel.Dock="Left" Content="Reset" Click="Reset"/>
+        <TextBlock x:Name="Info" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="14,0"/>
+      </DockPanel>
+    </Grid>
+  </Grid>
+</Window>
