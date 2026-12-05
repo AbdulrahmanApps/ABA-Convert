@@ -46,7 +46,7 @@ jobs:
           Copy-Item "publish/ABA Convert.exe" "ABA-Convert.exe"
           gh release view "v$version" *> $null
           if ($LASTEXITCODE -eq 0) { gh release upload "v$version" "ABA-Convert.exe" --clobber }
-          else { gh release create "v$version" "ABA-Convert.exe" --title "ABA Convert $version" --notes "New logo, one-click updates and author credit. Windows x64." --target "${{ github.sha }}" }
+          else { gh release create "v$version" "ABA-Convert.exe" --title "ABA Convert $version" --notes "Word (.docx) to PDF conversion. Windows x64." --target "${{ github.sha }}" }
       - name: Check that the published update downloads
         shell: pwsh
         run: |
