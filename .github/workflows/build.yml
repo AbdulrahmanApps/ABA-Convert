@@ -1,0 +1,42 @@
+name: Build Windows exe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish
+        run: dotnet publish ABAConvert.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Check that the app starts
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "publish/ABA Convert.exe" -PassThru
+          Start-Sleep -Seconds 15
+          $p.Refresh()
+          if ($p.HasExited) { throw "App exited with code $($p.ExitCode)" }
+          $title = $p.MainWindowTitle
+          Stop-Process -Id $p.Id -Force
+          if ($title -ne "ABA Convert") { throw "Unexpected window title: '$title'" }
+      - name: Prepare download
+        shell: pwsh
+        run: Copy-Item "publish/ABA Convert.exe" "ABA-Convert.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ABA-Convert
+          path: ABA-Convert.exe
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.0.${{ github.run_number }}" "ABA-Convert.exe" --title "ABA Convert 1.0.${{ github.run_number }}" --notes "Windows x64, self-contained, unsigned." --target "${{ github.sha }}"
