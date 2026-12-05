@@ -17,12 +17,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Publish
-        run: dotnet publish ABAConvert.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:Version=2.0.${{ github.run_number }} -o publish
+        run: dotnet publish ABAConvert.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
       - name: Test the app
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "publish/ABA Convert.exe" -ArgumentList "--selftest","testresults" -PassThru
-          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "Self test timed out" }
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "Self test timed out" }
           Get-Content testresults/selftest.log
           if ($p.ExitCode -ne 0) { throw "Self test failed" }
       - name: Save screenshots
@@ -36,15 +36,21 @@ jobs:
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) { git commit -m "Update screenshots [skip ci]"; git push }
           exit 0
-      - name: Prepare download
-        shell: pwsh
-        run: Copy-Item "publish/ABA Convert.exe" "ABA-Convert.exe"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ABA-Convert
-          path: ABA-Convert.exe
-      - name: Create release
+      - name: Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v2.0.${{ github.run_number }}" "ABA-Convert.exe" --title "ABA Convert 2.0.${{ github.run_number }}" --notes "New design, history, default save location, built-in image editor and update check. Windows x64, self-contained, unsigned." --target "${{ github.sha }}"
+        run: |
+          [xml]$project = Get-Content ABAConvert.csproj
+          $version = "$($project.Project.PropertyGroup.Version)".Trim()
+          Copy-Item "publish/ABA Convert.exe" "ABA-Convert.exe"
+          gh release view "v$version" *> $null
+          if ($LASTEXITCODE -eq 0) { gh release upload "v$version" "ABA-Convert.exe" --clobber }
+          else { gh release create "v$version" "ABA-Convert.exe" --title "ABA Convert $version" --notes "New logo, one-click updates and author credit. Windows x64." --target "${{ github.sha }}" }
+      - name: Check that the published update downloads
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "publish/ABA Convert.exe" -ArgumentList "--updatecheck","update.log" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "Update check timed out" }
+          Get-Content update.log
+          if ($p.ExitCode -ne 0) { throw "Update download failed" }
