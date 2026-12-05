@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Windows;
 using System.Windows.Media;
@@ -79,6 +80,38 @@ static class SelfTest
             Check(pages.Count >= 2, $"pages {pages.Count}");
         });
 
+        var docx = Path.Combine(work, "Report.docx");
+        await Test("Word document to PDF", async () =>
+        {
+            WriteSampleDocx(docx, png);
+            Check(Engine.Detect(docx) == FileKind.Word, "docx not recognised");
+            var made = await Task.Run(() => Engine.ConvertAsync(new(docx, FileKind.Word, new()), Path.Combine(work, "report.pdf"), new("PDF", 90, none), token));
+            Check(made.Count == 1 && Engine.Detect(made[0]) == FileKind.Pdf, "no PDF");
+        });
+
+        await Test("Word document without Word installed", async () =>
+        {
+            var pdf = Path.Combine(work, "builtin.pdf");
+            await Task.Run(() => Docx.BuiltInAsync(docx, pdf, 90, token));
+            var pages = await Task.Run(() => Engine.ConvertAsync(new(pdf, FileKind.Pdf, new()), Path.Combine(work, "builtin.png"), new("PNG", 90, none), token));
+            Check(pages.Count == 2, $"pages {pages.Count}");
+            var first = Engine.Load(pages[0]);
+            File.Copy(pages[0], Path.Combine(shots, "6-word-page.png"), true);
+            // A4 stays A4: 595 x 842 points, rendered at twice 96 DPI.
+            Check(Math.Abs((double)first.PixelHeight / first.PixelWidth - 842.0 / 595) < 0.01, $"page {first.PixelWidth}x{first.PixelHeight}");
+            var bgra = new FormatConvertedBitmap(first, PixelFormats.Bgra32, null, 0);
+            var data = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
+            bgra.CopyPixels(data, bgra.PixelWidth * 4, 0);
+            int dark = 0, coloured = 0;
+            for (int i = 0; i < data.Length; i += 4)
+            {
+                if (data[i] < 80 && data[i + 1] < 80 && data[i + 2] < 80) dark++;
+                if (data[i] > 200 && data[i + 1] > 60 && data[i + 1] < 200 && data[i + 2] > 60 && data[i + 2] < 200) coloured++;
+            }
+            Check(dark > 1000, $"text missing {dark}");
+            Check(coloured > 3000, $"picture missing {coloured}");
+        });
+
         await Test("update version compare", () =>
         {
             Check(Updates.Evaluate("v2.0.9", new Version(2, 0, 3)).Available, "newer not detected");
@@ -143,5 +176,40 @@ static class SelfTest
         log.AppendLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");
         File.WriteAllText(Path.Combine(dir, "selftest.log"), log.ToString());
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>A small two-page document with headings, Arabic, a list, a table, a picture, a header and page numbers.</summary>
+    static void WriteSampleDocx(string path, string picture)
+    {
+        const string ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"";
+        static string P(string text, string paragraph = "", string run = "") => $"<w:p><w:pPr>{paragraph}</w:pPr><w:r><w:rPr>{run}</w:rPr><w:t xml:space=\"preserve\">{text}</w:t></w:r></w:p>";
+        static string Cell(string text, string properties = "") => $"<w:tc><w:tcPr>{properties}</w:tcPr>{P(text)}</w:tc>";
+        const string item = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>";
+        var body = P("ABA Convert Word test", "<w:pStyle w:val=\"Heading1\"/>")
+            + P("This paragraph checks that ordinary English text wraps across the page correctly and keeps its spacing. It is long enough to need a second line.")
+            + P("مرحبا بكم، هذا اختبار للنص العربي من اليمين إلى اليسار.", "<w:bidi/>", "<w:rtl/><w:szCs w:val=\"28\"/>")
+            + P("First list item", item) + P("Second list item", item)
+            + "<w:tbl><w:tblPr><w:tblBorders><w:top w:val=\"single\"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w=\"4500\"/><w:gridCol w:w=\"4500\"/></w:tblGrid>"
+            + "<w:tr>" + Cell("Name", "<w:shd w:fill=\"E7F2FE\"/>") + Cell("Value", "<w:shd w:fill=\"E7F2FE\"/>") + "</w:tr><w:tr>" + Cell("Pages") + Cell("Two") + "</w:tr>"
+            + "<w:tr>" + Cell("A cell across both columns", "<w:gridSpan w:val=\"2\"/>") + "</w:tr></w:tbl>"
+            + "<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"2857500\" cy=\"1905000\"/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed=\"img\"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"
+            + "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>" + P("Second page")
+            + "<w:sectPr><w:headerReference w:type=\"default\" r:id=\"head\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\"/></w:sectPr>";
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        void Add(string name, string xml)
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
+            writer.Write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + xml);
+        }
+        const string rels = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+        const string package = "http://schemas.openxmlformats.org/package/2006/relationships";
+        Add("[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>");
+        Add("_rels/.rels", $"<Relationships xmlns=\"{package}\"><Relationship Id=\"doc\" Type=\"{rels}officeDocument\" Target=\"word/document.xml\"/></Relationships>");
+        Add("word/document.xml", $"<w:document {ns}><w:body>{body}</w:body></w:document>");
+        Add("word/_rels/document.xml.rels", $"<Relationships xmlns=\"{package}\"><Relationship Id=\"img\" Type=\"{rels}image\" Target=\"media/photo.png\"/><Relationship Id=\"head\" Type=\"{rels}header\" Target=\"header1.xml\"/></Relationships>");
+        Add("word/header1.xml", $"<w:hdr {ns}><w:p><w:pPr><w:jc w:val=\"right\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Page </w:t></w:r><w:fldSimple w:instr=\" PAGE \"/></w:p></w:hdr>");
+        Add("word/styles.xml", $"<w:styles {ns}><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val=\"22\"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after=\"160\"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:rPr><w:b/><w:sz w:val=\"36\"/><w:color w:val=\"0A7CF0\"/></w:rPr></w:style></w:styles>");
+        Add("word/numbering.xml", $"<w:numbering {ns}><w:abstractNum w:abstractNumId=\"0\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num></w:numbering>");
+        zip.CreateEntryFromFile(picture, "word/media/photo.png");
     }
 }

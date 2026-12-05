@@ -64,7 +64,8 @@ public static class Paths
     }
 }
 
-public record JpegPage(byte[] Data, int Width, int Height);
+/// <summary>A page picture. The page size is in PDF points; zero means the pixels are treated as 96 DPI.</summary>
+public record JpegPage(byte[] Data, int Width, int Height, double PageWidth = 0, double PageHeight = 0);
 
 public static class PdfWriter
 {
@@ -84,8 +85,8 @@ public static class PdfWriter
         {
             var p = pages[i];
             int page = 3 + i * 3, image = page + 1, content = page + 2;
-            // Pixels are treated as 96 DPI; PDF units are 72 per inch.
-            string w = N(p.Width * 0.75), h = N(p.Height * 0.75);
+            // PDF units are 72 per inch.
+            string w = N(p.PageWidth > 0 ? p.PageWidth : p.Width * 0.75), h = N(p.PageHeight > 0 ? p.PageHeight : p.Height * 0.75);
             Begin(page); W($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Resources << /XObject << /Im0 {image} 0 R >> >> /Contents {content} 0 R >>\nendobj\n");
             Begin(image); W($"<< /Type /XObject /Subtype /Image /Width {p.Width} /Height {p.Height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {p.Data.Length} >>\nstream\n");
             fs.Write(p.Data); W("\nendstream\nendobj\n");

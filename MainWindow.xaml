@@ -39,7 +39,7 @@
           <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center">
             <TextBlock Style="{StaticResource Glyph}" Text="&#xE898;" FontSize="38" Foreground="{StaticResource Accent}" HorizontalAlignment="Center"/>
             <TextBlock Text="Drop files here" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,4"/>
-            <TextBlock Style="{StaticResource Hint}" Text="Images, PDF and TXT files. Add as many as you like." HorizontalAlignment="Center"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Images, PDF, Word (.docx) and TXT files. Add as many as you like." HorizontalAlignment="Center"/>
             <Button Style="{StaticResource Primary}" Content="Choose files" Click="Browse" HorizontalAlignment="Center" Margin="0,16,0,0"/>
           </StackPanel>
           <ScrollViewer x:Name="QueueScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Queue"/></ScrollViewer>

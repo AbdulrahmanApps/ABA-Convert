@@ -11,6 +11,7 @@ Drop your files in, pick what you want them to become, and you're done. If a pic
 ## What it's good for
 
 - Turning pictures into other picture types, or into a PDF
+- Turning Word documents (.docx) into PDF. If you have Word or LibreOffice it uses them, and if you don't, it still works
 - Getting the pages of a PDF out as images
 - Converting a whole bunch of files in one go
 - Finding things you converted earlier in the history

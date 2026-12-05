@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 
 namespace ABAConvert;
 
-public enum FileKind { Image, Pdf, Text }
+public enum FileKind { Image, Pdf, Text, Word }
 
 /// <summary>Edits applied in order: rotate, flip, crop, grayscale. Crop is in fractions of the rotated image.</summary>
 public record ImageEdit(int Turns = 0, bool FlipX = false, bool FlipY = false, Rect? Crop = null, bool Gray = false)
@@ -63,6 +63,7 @@ public static class Engine
         using (var fs = File.OpenRead(path))
             if (fs.ReadAtLeast(head, 5, false) == 5 && Encoding.ASCII.GetString(head) == "%PDF-") return FileKind.Pdf;
         if (System.IO.Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase)) return FileKind.Text;
+        if (Docx.IsDocx(path)) return FileKind.Word;
         try
         {
             using var fs = File.OpenRead(path);
@@ -298,6 +299,12 @@ public static class Engine
         {
             var path = Paths.Unique(dest);
             SaveImage(Scale(Apply(Load(item.Path), item.Edit), o.Resize), path, o);
+            made.Add(path);
+        }
+        else if (item.Kind == FileKind.Word)
+        {
+            var path = Paths.Unique(dest);
+            await Docx.ToPdfAsync(item.Path, path, o.Quality, token);
             made.Add(path);
         }
         else if (item.Kind == FileKind.Text)

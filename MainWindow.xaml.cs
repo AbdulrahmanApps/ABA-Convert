@@ -92,7 +92,7 @@ public partial class MainWindow : Window
 
     void Browse(object sender, RoutedEventArgs e)
     {
-        var d = new OpenFileDialog { Multiselect = true, Filter = "Supported files|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.ico;*.webp;*.heic;*.jfif;*.pdf;*.txt|All files|*.*" };
+        var d = new OpenFileDialog { Multiselect = true, Filter = "Supported files|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.ico;*.webp;*.heic;*.jfif;*.pdf;*.txt;*.docx|All files|*.*" };
         if (d.ShowDialog(this) == true) AddFiles(d.FileNames);
     }
 
@@ -208,11 +208,11 @@ public partial class MainWindow : Window
             var item = q;
             UIElement picture = item.Thumb != null
                 ? new Image { Source = Engine.Apply(item.Thumb, item.Edit), Stretch = Stretch.Uniform }
-                : Label(item.Kind == FileKind.Pdf ? "PDF" : "TXT");
+                : Label(item.Kind == FileKind.Pdf ? "PDF" : item.Kind == FileKind.Word ? "DOCX" : "TXT");
             var buttons = new List<Button>();
             if (item.Kind == FileKind.Image) buttons.Add(SmallButton("Edit", () => EditItem(item)));
             buttons.Add(SmallButton("Remove", () => { DeleteTemporary(item); queue.Remove(item); RefreshQueue(); }));
-            var detail = $"{(item.Kind == FileKind.Image ? "Image" : item.Kind == FileKind.Pdf ? "PDF" : "Text")}  •  {Size(item.Path)}{(item.Edit.IsEmpty ? "" : "  •  Edited")}";
+            var detail = $"{(item.Kind switch { FileKind.Image => "Image", FileKind.Pdf => "PDF", FileKind.Word => "Word document", _ => "Text" })}  •  {Size(item.Path)}{(item.Edit.IsEmpty ? "" : "  •  Edited")}";
             Queue.Children.Add(Row(picture, Path.GetFileName(item.Path), detail, false, buttons.ToArray()));
         }
         Empty.Visibility = queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -256,7 +256,7 @@ public partial class MainWindow : Window
         var formats = Available();
         QualityPanel.Visibility = format is "JPG" or "PDF" ? Visibility.Visible : Visibility.Collapsed;
         Combine.Visibility = format == "PDF" && queue.Count > 1 && queue.All(q => q.Kind == FileKind.Image) ? Visibility.Visible : Visibility.Collapsed;
-        ResizeBox.IsEnabled = queue.Any(q => q.Kind != FileKind.Text) && format != "ICO";
+        ResizeBox.IsEnabled = queue.Any(q => q.Kind is FileKind.Image or FileKind.Pdf) && format != "ICO";
         ConvertButton.IsEnabled = running == null && queue.Count > 0 && formats.Contains(format);
         ConvertButton.Content = queue.Count > 1 ? $"Convert {queue.Count} files" : "Convert";
         Destination.Text = settings.UseDefaultFolder ? $"Saving to {settings.DefaultFolder}" : "You'll choose where to save.";
