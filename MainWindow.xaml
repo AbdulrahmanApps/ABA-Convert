@@ -7,8 +7,8 @@
     <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="14,20">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,24">
-          <Image Source="logo.png" Width="40" Height="40" RenderOptions.BitmapScalingMode="HighQuality"/>
-          <TextBlock Text="ABA Convert" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+          <Image Source="logo.png" Width="40" Height="40" FlowDirection="LeftToRight" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="ABA Convert" FlowDirection="LeftToRight" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
         </StackPanel>
         <TextBlock x:Name="VersionLabel" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="12,0"/>
         <StackPanel>
@@ -101,6 +101,15 @@
     <ScrollViewer x:Name="SettingsPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
       <StackPanel x:Name="SettingsStack" Margin="28,22">
         <TextBlock Style="{StaticResource Title}" Text="Settings" Margin="0,0,0,14"/>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Heading}" Text="Language" Margin="0,0,0,10"/>
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="EnglishChip" Style="{StaticResource Chip}" GroupName="lang" Content="English" Tag="en" Click="LanguagePicked"/>
+              <RadioButton x:Name="ArabicChip" Style="{StaticResource Chip}" GroupName="lang" Content="العربية" Tag="ar" Click="LanguagePicked"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
         <Border Style="{StaticResource Card}">
           <StackPanel>
             <TextBlock Style="{StaticResource Heading}" Text="Default save location"/>

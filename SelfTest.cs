@@ -20,6 +20,7 @@ static class SelfTest
         var shots = Path.Combine(dir, "screenshots");
         Directory.CreateDirectory(work); Directory.CreateDirectory(shots);
         Environment.SetEnvironmentVariable("ABA_DATA_DIR", Path.Combine(work, "data"));
+        Lang.Use("en");
 
         async Task Test(string name, Func<Task> body)
         {
@@ -139,6 +140,23 @@ static class SelfTest
             Check(p.ExitCode == 0 && new FileInfo(target).Length == new FileInfo(Environment.ProcessPath!).Length, "not replaced");
         });
 
+        await Test("Arabic uses the Tajawal font", () =>
+        {
+            Lang.Use("ar");
+            try
+            {
+                Check(Lang.T("Convert") == "تحويل" && Lang.F("Saving to {0}", "C:\\x") == "الحفظ في C:\\x", "words");
+                var typeface = new Typeface(Lang.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+                Check(typeface.TryGetGlyphTypeface(out var glyphs), "font not found");
+                Check(glyphs!.FamilyNames.Values.Any(n => n.Contains("Tajawal")), "not Tajawal: " + string.Join(",", glyphs.FamilyNames.Values));
+                Check(glyphs.CharacterToGlyphMap.ContainsKey('ع'), "no Arabic letters");
+                var bold = new Typeface(Lang.Font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+                Check(bold.TryGetGlyphTypeface(out var boldGlyphs) && boldGlyphs!.Weight == FontWeights.Bold, "no bold");
+            }
+            finally { Lang.Use("en"); }
+            return Task.CompletedTask;
+        });
+
         await Test("screenshots", async () =>
         {
             var main = new MainWindow { Width = 1000, Height = 720, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
@@ -148,7 +166,14 @@ static class SelfTest
                 await root.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 await Task.Delay(400);
                 var bmp = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-                bmp.Render(root);
+                // Drawn through a brush so that a right-to-left window is not saved mirrored.
+                var drawing = new DrawingVisual();
+                using (var dc = drawing.RenderOpen())
+                {
+                    if (root.FlowDirection == FlowDirection.RightToLeft) dc.PushTransform(new MatrixTransform(-1, 0, 0, 1, root.ActualWidth, 0));
+                    dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                }
+                bmp.Render(drawing);
                 var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(bmp));
                 using var fs = File.Create(Path.Combine(shots, name + ".png")); enc.Save(fs);
             }
@@ -170,7 +195,24 @@ static class SelfTest
             var editor = new EditorWindow(png, new ImageEdit());
             editor.Show();
             await Shot(editor.Root, "5-editor");
-            editor.Close(); second.Close(); main.Close();
+            editor.Close();
+
+            // Arabic: switch with the real language button, then look at every page.
+            second.ArabicChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Check(Store.LoadSettings().Language == "ar" && Lang.Arabic && second.FlowDirection == FlowDirection.RightToLeft, "Arabic was not applied");
+            Check((string)second.ConvertButton.Content == "تحويل", "button not translated");
+            await Shot(second.Root, "6-settings-arabic");
+            second.Show("convert");
+            await Shot(second.Root, "7-convert-arabic");
+            second.Show("history");
+            await Shot(second.Root, "8-history-arabic");
+            var arabicEditor = new EditorWindow(png, new ImageEdit());
+            arabicEditor.Show();
+            await Shot(arabicEditor.Root, "9-editor-arabic");
+            arabicEditor.Close();
+            second.EnglishChip.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Check(Store.LoadSettings().Language == "en" && second.FlowDirection == FlowDirection.LeftToRight && (string)second.ConvertButton.Content == "Convert", "English was not restored");
+            second.Close(); main.Close();
         });
 
         log.AppendLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");

@@ -31,6 +31,8 @@ public partial class App : Application
             MessageBox.Show(args.Exception.Message, "ABA Convert", MessageBoxButton.OK, MessageBoxImage.Warning);
             args.Handled = true;
         };
+        var saved = Store.LoadSettings();
+        Lang.Use(saved.Language.Length > 0 ? saved.Language : Lang.DefaultFor(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName));
         MainWindow = new MainWindow();
         MainWindow.Show();
         var files = e.Args.Where(File.Exists).ToArray();

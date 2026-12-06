@@ -60,11 +60,11 @@
           <Border x:Name="track" Width="42" Height="22" CornerRadius="11" Background="#CBD5E1">
             <Ellipse x:Name="dot" Width="16" Height="16" Fill="White" HorizontalAlignment="Left" Margin="3,0"/>
           </Border>
-          <TextBlock x:Name="state" Text="OFF" Width="30" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Muted}"/>
+          <TextBlock x:Name="state" Text="{DynamicResource s.off}" MinWidth="30" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Muted}"/>
           <ContentPresenter Margin="6,0,0,0" VerticalAlignment="Center"/>
         </StackPanel>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsChecked" Value="True"><Setter TargetName="track" Property="Background" Value="{StaticResource Accent}"/><Setter TargetName="dot" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="state" Property="Text" Value="ON"/><Setter TargetName="state" Property="Foreground" Value="{StaticResource Accent}"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="track" Property="Background" Value="{StaticResource Accent}"/><Setter TargetName="dot" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="state" Property="Text" Value="{DynamicResource s.on}"/><Setter TargetName="state" Property="Foreground" Value="{StaticResource Accent}"/></Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="track" Property="Opacity" Value="0.75"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>

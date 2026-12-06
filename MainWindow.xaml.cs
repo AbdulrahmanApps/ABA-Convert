@@ -21,6 +21,7 @@ public class QueueItem
 public partial class MainWindow : Window
 {
     readonly Settings settings = Store.LoadSettings();
+    UpdateResult? update;
     readonly List<HistoryEntry> history = Store.LoadHistory();
     readonly List<QueueItem> queue = new();
     CancellationTokenSource? running;
@@ -36,9 +37,7 @@ public partial class MainWindow : Window
         UseDefault.IsChecked = settings.UseDefaultFolder;
         OpenAfter.IsChecked = settings.OpenFolderAfter;
         FolderBox.Text = settings.DefaultFolder;
-        VersionLabel.Text = $"Version {Updates.Current}";
-        UpdateText.Text = $"You are using version {Updates.Current}.";
-        foreach (var f in Engine.AllFormats)
+                foreach (var f in Engine.AllFormats)
         {
             var c = new CheckBox { Content = f, IsChecked = !settings.HiddenFormats.Contains(f), Margin = new Thickness(0, 0, 20, 8) };
             c.Click += (_, _) =>
@@ -58,13 +57,37 @@ public partial class MainWindow : Window
         Closing += (_, e) =>
         {
             if (running == null) return;
-            running.Cancel(); e.Cancel = true; Status.Text = "Cancelling. Close the window again in a moment.";
+            running.Cancel(); e.Cancel = true; Status.Text = Lang.T("Cancelling. Close the window again in a moment.");
         };
         Closed += (_, _) => { foreach (var q in queue) DeleteTemporary(q); };
-        SettingsStack.Children.Add(Credit.Create());
+        var credit = Credit.Create();
+        credit.FlowDirection = FlowDirection.LeftToRight;
+        SettingsStack.Children.Add(credit);
+        EnglishChip.IsChecked = !Lang.Arabic; ArabicChip.IsChecked = Lang.Arabic;
         ready = true;
+        Translate();
+    }
+
+    /// <summary>Applies the chosen language and direction to everything, then rebuilds the parts made in code.</summary>
+    public void Translate()
+    {
+        Lang.Apply(this, Queue, HistoryList, Formats, FormatPrefs, EnglishChip, ArabicChip);
+        VersionLabel.Text = Lang.F("Version {0}", Updates.Current);
+        if (update == null) UpdateText.Text = Lang.F("You are using version {0}.", Updates.Current);
+        else ShowUpdate();
+        Status.Text = "";
+        QualityText.FlowDirection = FolderBox.FlowDirection = FlowDirection.LeftToRight;
         RefreshQueue();
         RefreshHistory();
+    }
+
+    void LanguagePicked(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        settings.Language = (string)((FrameworkElement)sender).Tag;
+        Lang.Use(settings.Language);
+        SaveSettings();
+        Translate();
     }
 
     sealed class Command(Action run) : ICommand
@@ -92,7 +115,7 @@ public partial class MainWindow : Window
 
     void Browse(object sender, RoutedEventArgs e)
     {
-        var d = new OpenFileDialog { Multiselect = true, Filter = "Supported files|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.ico;*.webp;*.heic;*.jfif;*.pdf;*.txt;*.docx|All files|*.*" };
+        var d = new OpenFileDialog { Multiselect = true, Filter = Lang.T("Supported files") + "|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.ico;*.webp;*.heic;*.jfif;*.pdf;*.txt;*.docx|" + Lang.T("All files") + "|*.*" };
         if (d.ShowDialog(this) == true) AddFiles(d.FileNames);
     }
 
@@ -118,7 +141,7 @@ public partial class MainWindow : Window
             if (!TryAdd(f, false)) skipped++;
         }
         RefreshQueue();
-        Status.Text = skipped == 0 ? "" : $"{skipped} item(s) skipped: unsupported or unreadable.";
+        Status.Text = skipped == 0 ? "" : Lang.F("{0} item(s) skipped: unsupported or unreadable.", skipped);
     }
 
     bool TryAdd(string path, bool temporary)
@@ -139,7 +162,7 @@ public partial class MainWindow : Window
         if (!Clipboard.ContainsImage() || Clipboard.GetImage() is not BitmapSource img)
         {
             if (Clipboard.ContainsFileDropList()) { AddFiles(Clipboard.GetFileDropList().Cast<string>()); return; }
-            Status.Text = "There is no image on the clipboard."; return;
+            Status.Text = Lang.T("There is no image on the clipboard."); return;
         }
         var dir = Path.Combine(Path.GetTempPath(), "ABA Convert");
         Directory.CreateDirectory(dir);
@@ -173,7 +196,7 @@ public partial class MainWindow : Window
     Border Row(UIElement picture, string title, string detail, bool actionsBelow, params Button[] buttons)
     {
         var dock = new DockPanel();
-        var frame = new Border { Width = 48, Height = 48, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(8), Background = (Brush)FindResource("AccentSoft"), Child = picture, ClipToBounds = true };
+        var frame = new Border { Width = 48, Height = 48, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(8), Background = (Brush)FindResource("AccentSoft"), Child = picture, ClipToBounds = true, FlowDirection = FlowDirection.LeftToRight };
         DockPanel.SetDock(frame, Dock.Left); dock.Children.Add(frame);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         foreach (var b in buttons) actions.Children.Add(b);
@@ -210,9 +233,9 @@ public partial class MainWindow : Window
                 ? new Image { Source = Engine.Apply(item.Thumb, item.Edit), Stretch = Stretch.Uniform }
                 : Label(item.Kind == FileKind.Pdf ? "PDF" : item.Kind == FileKind.Word ? "DOCX" : "TXT");
             var buttons = new List<Button>();
-            if (item.Kind == FileKind.Image) buttons.Add(SmallButton("Edit", () => EditItem(item)));
-            buttons.Add(SmallButton("Remove", () => { DeleteTemporary(item); queue.Remove(item); RefreshQueue(); }));
-            var detail = $"{(item.Kind switch { FileKind.Image => "Image", FileKind.Pdf => "PDF", FileKind.Word => "Word document", _ => "Text" })}  •  {Size(item.Path)}{(item.Edit.IsEmpty ? "" : "  •  Edited")}";
+            if (item.Kind == FileKind.Image) buttons.Add(SmallButton(Lang.T("Edit"), () => EditItem(item)));
+            buttons.Add(SmallButton(Lang.T("Remove"), () => { DeleteTemporary(item); queue.Remove(item); RefreshQueue(); }));
+            var detail = $"{Lang.T(item.Kind switch { FileKind.Image => "Image", FileKind.Pdf => "PDF", FileKind.Word => "Word document", _ => "Text" })}  •  {Size(item.Path)}{(item.Edit.IsEmpty ? "" : "  •  " + Lang.T("Edited"))}";
             Queue.Children.Add(Row(picture, Path.GetFileName(item.Path), detail, false, buttons.ToArray()));
         }
         Empty.Visibility = queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -247,7 +270,7 @@ public partial class MainWindow : Window
             Formats.Children.Add(chip);
         }
         if (formats.Length == 0 && queue.Count > 0)
-            Formats.Children.Add(new TextBlock { Style = (Style)FindResource("Hint"), Text = "These files share no output format. Convert them separately, or enable more formats in Settings." });
+            Formats.Children.Add(new TextBlock { Style = (Style)FindResource("Hint"), Text = Lang.T("These files share no output format. Convert them separately, or enable more formats in Settings.") });
         RefreshExtras();
     }
 
@@ -258,8 +281,8 @@ public partial class MainWindow : Window
         Combine.Visibility = format == "PDF" && queue.Count > 1 && queue.All(q => q.Kind == FileKind.Image) ? Visibility.Visible : Visibility.Collapsed;
         ResizeBox.IsEnabled = queue.Any(q => q.Kind is FileKind.Image or FileKind.Pdf) && format != "ICO";
         ConvertButton.IsEnabled = running == null && queue.Count > 0 && formats.Contains(format);
-        ConvertButton.Content = queue.Count > 1 ? $"Convert {queue.Count} files" : "Convert";
-        Destination.Text = settings.UseDefaultFolder ? $"Saving to {settings.DefaultFolder}" : "You'll choose where to save.";
+        ConvertButton.Content = queue.Count > 1 ? Lang.F("Convert {0} files", queue.Count) : Lang.T("Convert");
+        Destination.Text = settings.UseDefaultFolder ? Lang.F("Saving to {0}", settings.DefaultFolder) : Lang.T("You'll choose where to save.");
     }
 
     void QualityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -281,13 +304,13 @@ public partial class MainWindow : Window
         if (settings.UseDefaultFolder) { Directory.CreateDirectory(settings.DefaultFolder); folder = settings.DefaultFolder; }
         else if (names.Count == 1)
         {
-            var save = new SaveFileDialog { FileName = names[0] + ext, DefaultExt = ext, AddExtension = true, Filter = $"{format} file|*{ext}", OverwritePrompt = false, Title = "Save as (existing files are kept)" };
+            var save = new SaveFileDialog { FileName = names[0] + ext, DefaultExt = ext, AddExtension = true, Filter = Lang.F("{0} file", format) + $"|*{ext}", OverwritePrompt = false, Title = Lang.T("Save as (existing files are kept)") };
             if (save.ShowDialog(this) != true) return false;
             destinations.Add(save.FileName); return true;
         }
         else
         {
-            var pick = new OpenFolderDialog { Title = "Choose where to save the converted files" };
+            var pick = new OpenFolderDialog { Title = Lang.T("Choose where to save the converted files") };
             if (pick.ShowDialog(this) != true) return false;
             folder = pick.FolderName;
         }
@@ -306,7 +329,7 @@ public partial class MainWindow : Window
         List<string> destinations;
         try { if (!PickDestinations(items, combine, out destinations)) return; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        { Status.Text = "Can't use the save folder: " + ex.Message; return; }
+        { Status.Text = Lang.F("Can't use the save folder: {0}", ex.Message); return; }
 
         running = new CancellationTokenSource();
         var token = running.Token;
@@ -319,11 +342,11 @@ public partial class MainWindow : Window
         {
             if (combine)
             {
-                Status.Text = "Creating the PDF…";
+                Status.Text = Lang.T("Creating the PDF…");
                 var progress = new Progress<int>(n => Progress.Value = n);
                 var path = await Task.Run(() => Engine.CombinePdf(items, destinations[0], options, token, ((IProgress<int>)progress).Report));
                 created.Add(path); done = items.Count;
-                Record($"{items.Count} images", path);
+                Record(Lang.F("{0} images", items.Count), path);
             }
             else
             {
@@ -331,7 +354,7 @@ public partial class MainWindow : Window
                 {
                     token.ThrowIfCancellationRequested();
                     var item = items[i]; var dest = destinations[i];
-                    Status.Text = $"Converting {Path.GetFileName(item.Path)} ({i + 1} of {items.Count})…";
+                    Status.Text = Lang.F("Converting {0} ({1} of {2})…", Path.GetFileName(item.Path), i + 1, items.Count);
                     try
                     {
                         var made = await Task.Run(() => Engine.ConvertAsync(item, dest, options, token));
@@ -343,10 +366,10 @@ public partial class MainWindow : Window
                     Progress.Value = i + 1;
                 }
             }
-            Status.Text = errors.Count == 0 ? $"Done. {created.Count} file(s) saved." : $"{done} of {items.Count} converted. {errors[0]}";
+            Status.Text = errors.Count == 0 ? Lang.F("Done. {0} file(s) saved.", created.Count) : Lang.F("{0} of {1} converted. {2}", done, items.Count, errors[0]);
         }
-        catch (OperationCanceledException) { Status.Text = $"Cancelled. {created.Count} file(s) saved."; }
-        catch (Exception ex) { Status.Text = "Conversion failed: " + ex.Message; }
+        catch (OperationCanceledException) { Status.Text = Lang.F("Cancelled. {0} file(s) saved.", created.Count); }
+        catch (Exception ex) { Status.Text = Lang.F("Conversion failed: {0}", ex.Message); }
         finally
         {
             running.Dispose(); running = null;
@@ -377,7 +400,7 @@ public partial class MainWindow : Window
     void SaveHistory()
     {
         try { Store.SaveHistory(history); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status.Text = "Couldn't save history: " + e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status.Text = Lang.F("Couldn't save history: {0}", e.Message); }
     }
 
     void SearchChanged(object sender, TextChangedEventArgs e) => RefreshHistory();
@@ -393,39 +416,39 @@ public partial class MainWindow : Window
         {
             var entry = h;
             bool exists = File.Exists(entry.Output);
-            var open = SmallButton("Open", () => Open(entry.Output), true);
-            var reveal = SmallButton("Show in folder", () => Reveal(entry.Output));
-            var again = SmallButton("Convert again", () => { Show("convert"); AddFiles([entry.Source]); });
-            var delete = SmallButton("Delete file", () => DeleteOutput(entry));
-            var remove = SmallButton("Remove", () => { history.Remove(entry); SaveHistory(); RefreshHistory(); });
-            remove.ToolTip = "Remove from history (keeps the file)";
+            var open = SmallButton(Lang.T("Open"), () => Open(entry.Output), true);
+            var reveal = SmallButton(Lang.T("Show in folder"), () => Reveal(entry.Output));
+            var again = SmallButton(Lang.T("Convert again"), () => { Show("convert"); AddFiles([entry.Source]); });
+            var delete = SmallButton(Lang.T("Delete file"), () => DeleteOutput(entry));
+            var remove = SmallButton(Lang.T("Remove"), () => { history.Remove(entry); SaveHistory(); RefreshHistory(); });
+            remove.ToolTip = Lang.T("Remove from history (keeps the file)");
             open.IsEnabled = reveal.IsEnabled = delete.IsEnabled = exists;
             again.IsEnabled = File.Exists(entry.Source);
-            var detail = $"{entry.When:g}  •  {(exists ? Size(entry.Output) : "File moved or deleted")}  •  from {Path.GetFileName(entry.Source)}";
+            var detail = $"{entry.When:g}  •  {(exists ? Size(entry.Output) : Lang.T("File moved or deleted"))}  •  {Lang.F("from {0}", Path.GetFileName(entry.Source))}";
             var row = Row(Label(entry.Format), Path.GetFileName(entry.Output), detail, true, open, reveal, again, delete, remove);
             row.ToolTip = entry.Output;
             HistoryList.Items.Add(row);
         }
-        HistoryEmpty.Text = shown.Count > 0 ? "" : history.Count == 0 ? "Files you convert will appear here." : "Nothing matches your search.";
+        HistoryEmpty.Text = shown.Count > 0 ? "" : history.Count == 0 ? Lang.T("Files you convert will appear here.") : Lang.T("Nothing matches your search.");
         ClearHistoryButton.IsEnabled = history.Count > 0;
     }
 
     void DeleteOutput(HistoryEntry entry)
     {
-        if (MessageBox.Show(this, $"Move \"{Path.GetFileName(entry.Output)}\" to the Recycle Bin?", "Delete file", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, Lang.F("Move \"{0}\" to the Recycle Bin?", Path.GetFileName(entry.Output)), Lang.T("Delete file"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(entry.Output, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                 Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
             history.Remove(entry); SaveHistory();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { MessageBox.Show(this, e.Message, "Delete file"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { MessageBox.Show(this, e.Message, Lang.T("Delete file")); }
         RefreshHistory();
     }
 
     void ClearHistory(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Clear the whole history? Your converted files are kept.", "Clear history", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, Lang.T("Clear the whole history? Your converted files are kept."), Lang.T("Clear history"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         history.Clear(); SaveHistory(); RefreshHistory();
     }
 
@@ -446,7 +469,7 @@ public partial class MainWindow : Window
     void SaveSettings()
     {
         try { Store.SaveSettings(settings); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status.Text = "Couldn't save settings: " + e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status.Text = Lang.F("Couldn't save settings: {0}", e.Message); }
     }
 
     void SettingChanged(object sender, RoutedEventArgs e)
@@ -458,7 +481,7 @@ public partial class MainWindow : Window
 
     void ChooseFolder(object sender, RoutedEventArgs e)
     {
-        var pick = new OpenFolderDialog { Title = "Default save location" };
+        var pick = new OpenFolderDialog { Title = Lang.T("Default save location") };
         if (pick.ShowDialog(this) != true) return;
         settings.DefaultFolder = FolderBox.Text = pick.FolderName;
         SaveSettings(); RefreshExtras();
@@ -470,37 +493,42 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message, "ABA Convert"); }
     }
 
-    UpdateResult? update;
-
     async void CheckUpdates(object sender, RoutedEventArgs e)
     {
         UpdateButton.IsEnabled = false;
         InstallButton.Visibility = PageButton.Visibility = Visibility.Collapsed;
-        UpdateText.Text = "Checking…";
+        UpdateText.Text = Lang.T("Checking…");
         update = await Updates.CheckAsync();
-        UpdateText.Text = $"{update.Message} (Installed: {Updates.Current})";
-        InstallButton.Visibility = update.Available ? Visibility.Visible : Visibility.Collapsed;
+        ShowUpdate();
         UpdateButton.IsEnabled = true;
+    }
+
+    void ShowUpdate()
+    {
+        if (update == null) return;
+        var message = update.Available ? Lang.F("Version {0} is available.", update.Latest!) : Lang.T(update.Message);
+        UpdateText.Text = $"{message} ({Lang.F("Installed: {0}", Updates.Current)})";
+        InstallButton.Visibility = update.Available ? Visibility.Visible : Visibility.Collapsed;
     }
 
     async void InstallUpdate(object sender, RoutedEventArgs e)
     {
         if (update is not { Available: true }) return;
-        if (running != null) { UpdateText.Text = "Wait for the conversion to finish first."; return; }
+        if (running != null) { UpdateText.Text = Lang.T("Wait for the conversion to finish first."); return; }
         UpdateButton.IsEnabled = InstallButton.IsEnabled = false;
         UpdateProgress.Visibility = Visibility.Visible;
-        UpdateText.Text = $"Downloading version {update.Latest}…";
+        UpdateText.Text = Lang.F("Downloading version {0}…", update.Latest!);
         try
         {
             var file = await Updates.DownloadAsync(update, new Progress<double>(v => UpdateProgress.Value = v));
-            if (running != null) throw new InvalidOperationException("A conversion started. Try again when it finishes.");
-            UpdateText.Text = "Restarting…";
+            if (running != null) throw new InvalidOperationException(Lang.T("A conversion started. Try again when it finishes."));
+            UpdateText.Text = Lang.T("Restarting…");
             Updates.StartInstall(file);
             Application.Current.Shutdown();
         }
         catch (Exception ex)
         {
-            UpdateText.Text = "Update failed: " + ex.Message;
+            UpdateText.Text = Lang.F("Update failed: {0}", ex.Message);
             PageButton.Visibility = Visibility.Visible;
             UpdateProgress.Visibility = Visibility.Collapsed;
             UpdateButton.IsEnabled = InstallButton.IsEnabled = true;

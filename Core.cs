@@ -12,6 +12,7 @@ public class Settings
     public double Quality { get; set; } = 90;
     public string LastFormat { get; set; } = "PNG";
     public List<string> HiddenFormats { get; set; } = new();
+    public string Language { get; set; } = "";
 }
 
 public class HistoryEntry
