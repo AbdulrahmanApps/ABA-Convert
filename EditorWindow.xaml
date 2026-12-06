@@ -12,7 +12,7 @@
         <CheckBox x:Name="Gray" Content="Black and white" VerticalAlignment="Center" Click="ToggleGray"/>
       </WrapPanel>
       <Border Grid.Row="1" Style="{StaticResource Card}">
-        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid HorizontalAlignment="Center" VerticalAlignment="Center" FlowDirection="LeftToRight">
           <Image x:Name="Preview" Stretch="Uniform"/>
           <Canvas x:Name="Overlay" Background="Transparent" Cursor="Cross" MouseLeftButtonDown="StartSelect" MouseMove="DragSelect" MouseLeftButtonUp="EndSelect">
             <Rectangle x:Name="Selection" Stroke="{StaticResource Accent}" StrokeThickness="2" StrokeDashArray="4,2" Fill="#330A7CF0" Visibility="Collapsed"/>

@@ -17,6 +17,7 @@ public partial class EditorWindow : Window
         InitializeComponent();
         source = Engine.Load(path);
         Result = edit;
+        Lang.Apply(this);
         Overlay.SizeChanged += (_, _) => ClearSelection();
         Refresh();
     }
@@ -26,7 +27,7 @@ public partial class EditorWindow : Window
         var img = Engine.Apply(source, Result);
         Preview.Source = img;
         Gray.IsChecked = Result.Gray;
-        Info.Text = $"{img.PixelWidth} × {img.PixelHeight} px. Drag on the image to select a crop area.";
+        Info.Text = Lang.F("{0} × {1} px. Drag on the image to select a crop area.", img.PixelWidth, img.PixelHeight);
         ClearSelection();
     }
 
