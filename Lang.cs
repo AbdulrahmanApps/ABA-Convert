@@ -110,5 +110,20 @@ public static class Lang
         ["Couldn't reach GitHub. Check your internet connection and try again."] = "تعذر الوصول إلى GitHub. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
         ["Wait for the conversion to finish first."] = "انتظر حتى ينتهي التحويل أولًا.", ["Downloading version {0}…"] = "جارٍ تنزيل الإصدار {0}…",
         ["A conversion started. Try again when it finishes."] = "بدأ تحويل. حاول مرة أخرى عند انتهائه.", ["Restarting…"] = "جارٍ إعادة التشغيل…", ["Update failed: {0}"] = "فشل التحديث: {0}",
+        // Screenshots
+        ["Screenshots"] = "لقطات الشاشة", ["Take screenshot"] = "التقاط شاشة", ["Open folder"] = "فتح المجلد", ["Clear list"] = "مسح القائمة",
+        ["Open image"] = "فتح الصورة", ["Open PDF"] = "فتح PDF", ["Screenshot saved"] = "تم حفظ لقطة الشاشة", ["Click to open the folder"] = "اضغط لفتح المجلد",
+        ["Drag to select an area. Enter captures the whole screen. Esc cancels."] = "اسحب لتحديد منطقة. Enter لالتقاط الشاشة كاملة. Esc للإلغاء.",
+        ["Press the key anywhere to capture an area. The picture and a PDF are saved in the Screenshots folder inside your default save location."] = "اضغط المفتاح في أي مكان لالتقاط منطقة. تُحفظ الصورة وملف PDF في مجلد Screenshots داخل مكان الحفظ الافتراضي.",
+        ["Screenshot key is on"] = "مفتاح لقطة الشاشة يعمل", ["Change key"] = "تغيير المفتاح", ["Press the new key…"] = "اضغط المفتاح الجديد…",
+        ["That key is used by another program. Choose a different one."] = "هذا المفتاح مستخدم في برنامج آخر. اختر مفتاحًا آخر.",
+        ["Use Ctrl, Alt or Shift with a key, for example Ctrl+Alt+S."] = "استخدم Ctrl أو Alt أو Shift مع مفتاح، مثل Ctrl+Alt+S.",
+        ["Also copy the screenshot to the clipboard"] = "نسخ لقطة الشاشة إلى الحافظة أيضًا",
+        ["ABA Convert must stay open (it can be minimized) for the key to work."] = "يجب أن يبقى ABA Convert مفتوحًا (يمكن تصغيره) حتى يعمل المفتاح.",
+        ["Couldn't save the screenshot"] = "تعذر حفظ لقطة الشاشة", ["Couldn't take the screenshot"] = "تعذر التقاط الشاشة",
+        ["Screenshots you take will appear here."] = "ستظهر هنا لقطات الشاشة التي تلتقطها.",
+        ["Move this screenshot and its PDF to the Recycle Bin?"] = "هل تريد نقل لقطة الشاشة وملف PDF الخاص بها إلى سلة المحذوفات؟",
+        ["Clear the list? Your screenshots are kept."] = "هل تريد مسح القائمة؟ ستبقى لقطات الشاشة محفوظة.",
+        ["Remove from the list (keeps the files)"] = "إزالة من القائمة (مع الإبقاء على الملفات)",
     };
 }

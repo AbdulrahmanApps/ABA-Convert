@@ -16,6 +16,8 @@
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE8AB;" Width="28"/><TextBlock Text="Convert"/></StackPanel></RadioButton>
           <RadioButton x:Name="NavHistory" Style="{StaticResource Nav}" GroupName="nav" Checked="Navigate" AutomationProperties.Name="History">
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE81C;" Width="28"/><TextBlock Text="History"/></StackPanel></RadioButton>
+          <RadioButton x:Name="NavShots" Style="{StaticResource Nav}" GroupName="nav" Checked="Navigate" AutomationProperties.Name="Screenshots">
+            <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE722;" Width="28"/><TextBlock Text="Screenshots"/></StackPanel></RadioButton>
           <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" GroupName="nav" Checked="Navigate" AutomationProperties.Name="Settings">
             <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Width="28"/><TextBlock Text="Settings"/></StackPanel></RadioButton>
         </StackPanel>
@@ -97,6 +99,23 @@
       </Grid>
     </Grid>
 
+    <!-- Screenshots -->
+    <Grid x:Name="ShotsPage" Grid.Column="1" Margin="28,22" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <DockPanel Margin="0,0,0,14">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Style="{StaticResource Primary}" Content="Take screenshot" Click="TakeShot"/>
+          <Button Content="Open folder" Click="OpenShotsFolder" Margin="8,0,0,0"/>
+          <Button x:Name="ClearShotsButton" Content="Clear list" Click="ClearShots" Margin="8,0,0,0"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Title}" Text="Screenshots"/>
+      </DockPanel>
+      <Grid Grid.Row="1">
+        <TextBlock x:Name="ShotsEmpty" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <ListBox x:Name="ShotsList" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+      </Grid>
+    </Grid>
+
     <!-- Settings -->
     <ScrollViewer x:Name="SettingsPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
       <StackPanel x:Name="SettingsStack" Margin="28,22">
@@ -128,6 +147,21 @@
             <TextBlock Style="{StaticResource Heading}" Text="Output formats"/>
             <TextBlock Style="{StaticResource Hint}" Text="Choose which formats appear on the Convert page." Margin="0,4,0,12"/>
             <WrapPanel x:Name="FormatPrefs"/>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Heading}" Text="Screenshots"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Press the key anywhere to capture an area. The picture and a PDF are saved in the Screenshots folder inside your default save location." Margin="0,4,0,12"/>
+            <CheckBox x:Name="ShotEnabled" Style="{StaticResource Switch}" Content="Screenshot key is on" Click="ShotSettingChanged"/>
+            <DockPanel Margin="0,12,0,0">
+              <Button DockPanel.Dock="Right" Content="Reset" Click="ResetKey" Margin="8,0,0,0"/>
+              <Button DockPanel.Dock="Right" Content="Change key" Click="ChangeKey" Margin="8,0,0,0"/>
+              <TextBox x:Name="ShotKeyBox" IsReadOnly="True" FlowDirection="LeftToRight" Padding="8,6" BorderBrush="#D1D5DB" AutomationProperties.Name="Screenshot key"/>
+            </DockPanel>
+            <TextBlock x:Name="ShotNote" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#B91C1C"/>
+            <CheckBox x:Name="ShotCopy" Style="{StaticResource Switch}" Content="Also copy the screenshot to the clipboard" Click="ShotSettingChanged" Margin="0,12,0,0"/>
+            <TextBlock Style="{StaticResource Hint}" Text="ABA Convert must stay open (it can be minimized) for the key to work." Margin="0,10,0,0"/>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}">

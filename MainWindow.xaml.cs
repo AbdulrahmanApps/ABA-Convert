@@ -22,6 +22,9 @@ public partial class MainWindow : Window
 {
     readonly Settings settings = Store.LoadSettings();
     UpdateResult? update;
+    readonly List<ShotEntry> shots = Store.LoadShots();
+    readonly HotkeyHost hotkeys;
+    bool recording, shooting;
     readonly List<HistoryEntry> history = Store.LoadHistory();
     readonly List<QueueItem> queue = new();
     CancellationTokenSource? running;
@@ -37,6 +40,11 @@ public partial class MainWindow : Window
         UseDefault.IsChecked = settings.UseDefaultFolder;
         OpenAfter.IsChecked = settings.OpenFolderAfter;
         FolderBox.Text = settings.DefaultFolder;
+        ShotEnabled.IsChecked = settings.ScreenshotsEnabled;
+        ShotCopy.IsChecked = settings.CopyScreenshot;
+        hotkeys = new HotkeyHost(this);
+        hotkeys.Pressed += () => TakeScreenshot();
+        PreviewKeyDown += RecordKey;
                 foreach (var f in Engine.AllFormats)
         {
             var c = new CheckBox { Content = f, IsChecked = !settings.HiddenFormats.Contains(f), Margin = new Thickness(0, 0, 20, 8) };
@@ -59,7 +67,7 @@ public partial class MainWindow : Window
             if (running == null) return;
             running.Cancel(); e.Cancel = true; Status.Text = Lang.T("Cancelling. Close the window again in a moment.");
         };
-        Closed += (_, _) => { foreach (var q in queue) DeleteTemporary(q); };
+        Closed += (_, _) => { hotkeys.Dispose(); foreach (var q in queue) DeleteTemporary(q); };
         var credit = Credit.Create();
         credit.FlowDirection = FlowDirection.LeftToRight;
         SettingsStack.Children.Add(credit);
@@ -71,7 +79,7 @@ public partial class MainWindow : Window
     /// <summary>Applies the chosen language and direction to everything, then rebuilds the parts made in code.</summary>
     public void Translate()
     {
-        Lang.Apply(this, Queue, HistoryList, Formats, FormatPrefs, EnglishChip, ArabicChip);
+        Lang.Apply(this, Queue, HistoryList, ShotsList, Formats, FormatPrefs, EnglishChip, ArabicChip);
         VersionLabel.Text = Lang.F("Version {0}", Updates.Current);
         if (update == null) UpdateText.Text = Lang.F("You are using version {0}.", Updates.Current);
         else ShowUpdate();
@@ -79,6 +87,8 @@ public partial class MainWindow : Window
         QualityText.FlowDirection = FolderBox.FlowDirection = FlowDirection.LeftToRight;
         RefreshQueue();
         RefreshHistory();
+        RefreshShots();
+        if (!recording) ApplyHotkey();
     }
 
     void LanguagePicked(object sender, RoutedEventArgs e)
@@ -99,12 +109,15 @@ public partial class MainWindow : Window
 
     public void Show(string page)
     {
-        (page == "history" ? NavHistory : page == "settings" ? NavSettings : NavConvert).IsChecked = true;
+        (page == "history" ? NavHistory : page == "screenshots" ? NavShots : page == "settings" ? NavSettings : NavConvert).IsChecked = true;
     }
 
     void Navigate(object sender, RoutedEventArgs e)
     {
         if (!ready) return;
+        if (recording) StopRecording();
+        ShotsPage.Visibility = NavShots.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (ShotsPage.Visibility == Visibility.Visible) RefreshShots();
         ConvertPage.Visibility = NavConvert.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         HistoryPage.Visibility = NavHistory.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = NavSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -462,6 +475,157 @@ public partial class MainWindow : Window
     {
         try { Process.Start("explorer.exe", $"/select,\"{file}\""); }
         catch (System.ComponentModel.Win32Exception e) { MessageBox.Show(this, e.Message, "ABA Convert"); }
+    }
+
+    // ---------- Screenshots ----------
+
+    void ApplyHotkey()
+    {
+        var key = Hotkey.Parse(settings.ScreenshotKey) ?? Hotkey.Default;
+        ShotKeyBox.Text = key.Text;
+        ShotNote.Text = "";
+        if (!settings.ScreenshotsEnabled) { hotkeys.Register(null); return; }
+        if (!hotkeys.Register(key)) ShotNote.Text = Lang.T("That key is used by another program. Choose a different one.");
+    }
+
+    void ShotSettingChanged(object sender, RoutedEventArgs e)
+    {
+        settings.ScreenshotsEnabled = ShotEnabled.IsChecked == true;
+        settings.CopyScreenshot = ShotCopy.IsChecked == true;
+        SaveSettings(); ApplyHotkey();
+    }
+
+    void ChangeKey(object sender, RoutedEventArgs e)
+    {
+        recording = true;
+        hotkeys.Register(null);
+        ShotNote.Text = "";
+        ShotKeyBox.Text = Lang.T("Press the new key…");
+    }
+
+    void ResetKey(object sender, RoutedEventArgs e)
+    {
+        recording = false;
+        settings.ScreenshotKey = Hotkey.Default.Text;
+        SaveSettings(); ApplyHotkey();
+    }
+
+    void StopRecording() { recording = false; ApplyHotkey(); }
+
+    void RecordKey(object sender, KeyEventArgs e)
+    {
+        if (!recording) return;
+        e.Handled = true;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+        if (Hotkey.IsModifier(key)) return;
+        var mods = Keyboard.Modifiers;
+        if (key == Key.Escape && mods == ModifierKeys.None) { StopRecording(); return; }
+        var chosen = new Hotkey(mods.HasFlag(ModifierKeys.Control), mods.HasFlag(ModifierKeys.Alt), mods.HasFlag(ModifierKeys.Shift), mods.HasFlag(ModifierKeys.Windows), key);
+        if (!chosen.IsValid) { ShotNote.Text = Lang.T("Use Ctrl, Alt or Shift with a key, for example Ctrl+Alt+S."); return; }
+        settings.ScreenshotKey = chosen.Text;
+        SaveSettings();
+        recording = false;
+        ApplyHotkey();
+    }
+
+    void TakeShot(object sender, RoutedEventArgs e) => TakeScreenshot();
+
+    /// <summary>Hides this window, copies the screen, lets the person choose an area, then saves it as an image and a PDF.</summary>
+    public async void TakeScreenshot()
+    {
+        if (shooting || recording) return;
+        shooting = true;
+        var state = WindowState;
+        bool wasVisible = IsVisible && state != WindowState.Minimized;
+        try
+        {
+            if (wasVisible) { WindowState = WindowState.Minimized; await Task.Delay(350); }
+            BitmapSource screen;
+            try { screen = Capture.Screen(); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+            {
+                if (wasVisible) WindowState = state;
+                Toast.Show(Lang.T("Couldn't take the screenshot"), ex.Message, () => { });
+                return;
+            }
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var selection = new SelectionWindow(screen, Capture.VirtualScreen, dpi.DpiScaleX, dpi.DpiScaleY);
+            selection.ShowDialog();
+            if (wasVisible) WindowState = state;
+            if (selection.Result is not BitmapSource picture) return;
+            var entry = await Screenshots.SaveAsync(picture, settings);
+            shots.Insert(0, entry);
+            if (shots.Count > 500) shots.RemoveRange(500, shots.Count - 500);
+            SaveShots(); RefreshShots();
+            if (settings.CopyScreenshot)
+            {
+                try { Clipboard.SetImage(picture); }
+                catch (System.Runtime.InteropServices.ExternalException) { }
+            }
+            Toast.Show(Lang.T("Screenshot saved"), Lang.T("Click to open the folder"), () => Reveal(entry.Image));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            Toast.Show(Lang.T("Couldn't save the screenshot"), ex.Message, () => { });
+        }
+        finally { shooting = false; }
+    }
+
+    void SaveShots()
+    {
+        try { Store.SaveShots(shots); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Status.Text = Lang.F("Couldn't save history: {0}", e.Message); }
+    }
+
+    void RefreshShots()
+    {
+        ShotsList.Items.Clear();
+        foreach (var s in shots.Take(100))
+        {
+            var entry = s;
+            bool hasImage = File.Exists(entry.Image), hasPdf = File.Exists(entry.Pdf);
+            UIElement picture;
+            try { picture = hasImage ? new Image { Source = Engine.Load(entry.Image, 96), Stretch = Stretch.Uniform } : Label("PNG"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException) { picture = Label("PNG"); }
+            var openImage = SmallButton(Lang.T("Open image"), () => Open(entry.Image), true);
+            var openPdf = SmallButton(Lang.T("Open PDF"), () => Open(entry.Pdf));
+            var reveal = SmallButton(Lang.T("Show in folder"), () => Reveal(hasImage ? entry.Image : entry.Pdf));
+            var delete = SmallButton(Lang.T("Delete file"), () => DeleteShot(entry));
+            var remove = SmallButton(Lang.T("Remove"), () => { shots.Remove(entry); SaveShots(); RefreshShots(); });
+            remove.ToolTip = Lang.T("Remove from the list (keeps the files)");
+            openImage.IsEnabled = hasImage; openPdf.IsEnabled = hasPdf; reveal.IsEnabled = delete.IsEnabled = hasImage || hasPdf;
+            var detail = $"{entry.When:g}  •  {(hasImage ? Size(entry.Image) : Lang.T("File moved or deleted"))}";
+            var row = Row(picture, Path.GetFileName(entry.Image), detail, true, openImage, openPdf, reveal, delete, remove);
+            row.ToolTip = entry.Image;
+            ShotsList.Items.Add(row);
+        }
+        ShotsEmpty.Text = shots.Count > 0 ? "" : Lang.T("Screenshots you take will appear here.");
+        ClearShotsButton.IsEnabled = shots.Count > 0;
+    }
+
+    void DeleteShot(ShotEntry entry)
+    {
+        if (MessageBox.Show(this, Lang.T("Move this screenshot and its PDF to the Recycle Bin?"), Lang.T("Delete file"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            foreach (var file in new[] { entry.Image, entry.Pdf }.Where(File.Exists))
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(file, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            shots.Remove(entry); SaveShots();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { MessageBox.Show(this, e.Message, Lang.T("Delete file")); }
+        RefreshShots();
+    }
+
+    void ClearShots(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, Lang.T("Clear the list? Your screenshots are kept."), Lang.T("Clear list"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        shots.Clear(); SaveShots(); RefreshShots();
+    }
+
+    void OpenShotsFolder(object sender, RoutedEventArgs e)
+    {
+        try { var folder = Screenshots.Folder(settings); Directory.CreateDirectory(folder); Open(folder); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, ex.Message, "ABA Convert"); }
     }
 
     // ---------- Settings ----------
