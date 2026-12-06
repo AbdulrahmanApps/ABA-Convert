@@ -6,7 +6,7 @@ ABA Convert is a simple app I put together for easy file converting for daily ad
 
 <div dir="rtl">
 
-برنامج بسيط ومفيد جدًا، يحوّل أي ملف أو صورة لديك إلى PDF.
+برنامج بسيط وفايدته كبيرة، يحوّل أي ملف أو صورة عندك إلى PDF.
 
 </div>
 
@@ -26,13 +26,13 @@ Drop your files in, pick what you want them to become, and you're done. If a pic
 
 <div dir="rtl">
 
-- تحويل الصور إلى صيغ أخرى أو إلى ملفات PDF.
-- تحويل مستندات Word بصيغة (DOCX) إلى PDF.
-- استخراج صفحات ملفات PDF وحفظها كصور.
-- تحويل مجموعة من الملفات دفعة واحدة.
-- الوصول إلى الملفات التي حوّلتها سابقًا من خلال سجل التحويلات.
-- التقاط صورة لجزء محدد من الشاشة بمفتاح تختاره، وحفظها كصورة وملف PDF، مع تبويب خاص لإدارة لقطات الشاشة.
-- دعم اللغتين العربية والإنجليزية، مع إمكانية التبديل بينهما في أي وقت من الإعدادات.
+- تحويل الصور لأي صيغة ثانية، أو إلى PDF.
+- تحويل ملفات Word (DOCX) إلى PDF.
+- استخراج صفحات الـ PDF كصور.
+- تحويل مجموعة ملفات مرة وحدة.
+- ترجع للملفات اللي حوّلتها قبل من سجل التحويلات.
+- تصوّر جزء من الشاشة بمفتاح تختاره، وينحفظ صورة وPDF، وفيه تبويب خاص تشوف فيه لقطاتك.
+- يشتغل بالعربي والإنجليزي، وتبدّل بينهم من الإعدادات وقت ما تبي.
 
 </div>
 
@@ -42,7 +42,7 @@ Grab the app from the [latest release](../../releases/latest) and open it.
 
 <div dir="rtl">
 
-حمّل التطبيق من [آخر إصدار](../../releases/latest) ثم شغّله.
+حمّل التطبيق من [آخر إصدار](../../releases/latest) وشغّله.
 
 </div>
 
@@ -52,7 +52,7 @@ The first time you open it, Windows may show a warning because the app isn't sig
 
 <div dir="rtl">
 
-قد يظهر لك تحذير من ويندوز عند تشغيل التطبيق لأول مرة لأنه غير موقّع. إذا ظهرت رسالة "Windows protected your PC" فاختر **More info** ثم **Run anyway**. وإذا منعه Smart App Control فعطّل هذه الميزة من أمان ويندوز (Windows Security).
+أول ما تشغّله ممكن يطلع لك تحذير من ويندوز لأن التطبيق غير موقّع. اضغط **More info** وبعدها **Run anyway**. وإذا حجبه Smart App Control، لازم تطفّي هذي الميزة من أمان ويندوز (Windows Security).
 
 </div>
 
