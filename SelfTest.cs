@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -157,6 +158,64 @@ static class SelfTest
             return Task.CompletedTask;
         });
 
+        BitmapSource Picture(int w, int h)
+        {
+            var px = new byte[w * 4 * h];
+            for (int i = 0; i < px.Length; i++) px[i] = (byte)(i * 7);
+            var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        await Test("screenshot key text", () =>
+        {
+            var k = Hotkey.Parse("Ctrl+Alt+S");
+            Check(k != null && k.Ctrl && k.Alt && !k.Shift && k.Key == Key.S && k.Text == "Ctrl+Alt+S", "parse");
+            Check(Hotkey.Parse("PrintScreen")?.Key == Key.Snapshot && Hotkey.Parse("F9")?.Text == "F9", "single keys");
+            Check(Hotkey.Parse("Ctrl+Shift+5")?.Key == Key.D5 && Hotkey.Parse("Ctrl+Shift+5")!.Text == "Ctrl+Shift+5", "digit");
+            Check(Hotkey.Parse("S") == null && Hotkey.Parse("Ctrl+") == null && Hotkey.Parse("Foo+S") == null && Hotkey.Parse("") == null && Hotkey.Parse("Ctrl+12") == null, "bad keys accepted");
+            Check(Hotkey.Default.Text == "Ctrl+Alt+S" && new Settings().ScreenshotKey == Hotkey.Default.Text, "default");
+            return Task.CompletedTask;
+        });
+
+        await Test("screenshot key can be registered", () =>
+        {
+            var window = new Window { Width = 100, Height = 100 };
+            window.Show();
+            using var host = new HotkeyHost(window);
+            Check(host.Register(new Hotkey(true, true, true, false, Key.F12)), "not registered");
+            Check(host.Register(null), "not released");
+            window.Close();
+            return Task.CompletedTask;
+        });
+
+        await Test("screenshots are saved as an image and a PDF", async () =>
+        {
+            var settings = new Settings { DefaultFolder = Path.Combine(work, "shots") };
+            var entry = await Screenshots.SaveAsync(Picture(300, 200), settings, new DateTime(2026, 12, 6, 10, 30, 15));
+            var folder = Path.Combine(settings.DefaultFolder, "Screenshots");
+            Check(Path.GetDirectoryName(entry.Image) == folder && Path.GetDirectoryName(entry.Pdf) == folder, "folder");
+            Check(Path.GetFileName(entry.Image) == "SS_2026-12-06_10-30-15_image.png", Path.GetFileName(entry.Image));
+            Check(System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(entry.Pdf), @"^SS_2026-12-06_10-30-15-[A-Z0-9]{4}_pdf\.pdf$"), Path.GetFileName(entry.Pdf));
+            Check(File.ReadAllBytes(entry.Pdf).Take(5).SequenceEqual("%PDF-"u8.ToArray()), "not a PDF");
+            var back = Engine.Load(entry.Image);
+            Check(back.PixelWidth == 300 && back.PixelHeight == 200, "image size");
+            Store.SaveShots([entry]);
+            Check(Store.LoadShots().Single().Pdf == entry.Pdf, "list not saved");
+        });
+
+        await Test("the screen can be copied and an area chosen", () =>
+        {
+            // The real screen copy is only measured here, never saved.
+            var screen = Capture.Screen();
+            Check(screen.PixelWidth > 0 && screen.PixelHeight > 0, "empty screen copy");
+            var overlay = new SelectionWindow(Picture(400, 300), new Int32Rect(0, 0, 400, 300), 1, 1);
+            overlay.Show();
+            overlay.Complete(new Rect(10, 20, 100, 80));
+            Check(overlay.Result is { PixelWidth: 100, PixelHeight: 80 }, "chosen area");
+            return Task.CompletedTask;
+        });
+
         await Test("screenshots", async () =>
         {
             var main = new MainWindow { Width = 1000, Height = 720, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
@@ -192,6 +251,12 @@ static class SelfTest
             second.Show("settings");
             Check(Credit.IsOn(second.SettingsStack), "credit missing");
             await Shot(second.Root, "4-settings");
+            second.SettingsPage.ScrollToEnd();
+            await Shot(second.Root, "12-settings-bottom");
+            second.SettingsPage.ScrollToHome();
+            second.Show("screenshots");
+            await Shot(second.Root, "10-screenshots");
+            second.Show("settings");
             var editor = new EditorWindow(png, new ImageEdit());
             editor.Show();
             await Shot(editor.Root, "5-editor");
@@ -206,6 +271,12 @@ static class SelfTest
             await Shot(second.Root, "7-convert-arabic");
             second.Show("history");
             await Shot(second.Root, "8-history-arabic");
+            second.Show("screenshots");
+            await Shot(second.Root, "11-screenshots-arabic");
+            second.Show("settings");
+            second.SettingsPage.ScrollToEnd();
+            await Shot(second.Root, "13-settings-bottom-arabic");
+            second.SettingsPage.ScrollToHome();
             var arabicEditor = new EditorWindow(png, new ImageEdit());
             arabicEditor.Show();
             await Shot(arabicEditor.Root, "9-editor-arabic");

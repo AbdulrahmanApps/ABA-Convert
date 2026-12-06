@@ -13,6 +13,9 @@ public class Settings
     public string LastFormat { get; set; } = "PNG";
     public List<string> HiddenFormats { get; set; } = new();
     public string Language { get; set; } = "";
+    public bool ScreenshotsEnabled { get; set; } = true;
+    public string ScreenshotKey { get; set; } = "Ctrl+Alt+S";
+    public bool CopyScreenshot { get; set; } = true;
 }
 
 public class HistoryEntry
@@ -46,6 +49,8 @@ public static class Store
     public static void SaveSettings(Settings s) => Save("settings.json", s);
     public static List<HistoryEntry> LoadHistory() => Load<List<HistoryEntry>>("history.json");
     public static void SaveHistory(List<HistoryEntry> h) => Save("history.json", h);
+    public static List<ShotEntry> LoadShots() => Load<List<ShotEntry>>("screenshots.json");
+    public static void SaveShots(List<ShotEntry> s) => Save("screenshots.json", s);
 }
 
 public static class Paths

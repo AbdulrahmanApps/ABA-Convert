@@ -15,6 +15,7 @@ Drop your files in, pick what you want them to become, and you're done. If a pic
 - Getting the pages of a PDF out as images
 - Converting a whole bunch of files in one go
 - Finding things you converted earlier in the history
+- Taking a screenshot of part of your screen with a key you choose. It's saved as an image and a PDF, and a Screenshots tab keeps track of them
 - Using it in English or Arabic. You can switch any time in Settings
 
 ## Getting it
