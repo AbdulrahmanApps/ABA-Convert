@@ -2,11 +2,9 @@
 
 # ABA Convert
 
-ABA Convert is a simple app I put together for easy file converting for daily administrative tasks.
-
 <div dir="rtl">
 
-برنامج بسيط وفايدته كبيرة، يحوّل أي ملف أو صورة عندك إلى PDF.
+برنامج لتحويل اي ملف لديك او صورة الى بي دي إف، وايضًا يشمل ميزة تصوير الشاشة وتحويلها بي دي إف لتسهيل الأعمال الإدارية يوميًا
 
 </div>
 
