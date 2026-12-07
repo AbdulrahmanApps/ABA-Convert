@@ -72,6 +72,7 @@ public partial class MainWindow : Window
             {
                 e.Cancel = true;
                 Hide();
+                MemoryTrim.Soon();
                 if (!settings.TrayHinted) { settings.TrayHinted = true; SaveSettings(); HiddenToTray?.Invoke(); }
                 return;
             }
