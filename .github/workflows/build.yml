@@ -36,6 +36,19 @@ jobs:
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) { git commit -m "Update screenshots [skip ci]"; git push }
           exit 0
+      - name: Measure idle memory and CPU
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $p = Start-Process -FilePath "publish/ABA Convert.exe" -PassThru
+          Start-Sleep 20
+          $p.Refresh(); $cpu1 = $p.TotalProcessorTime.TotalSeconds
+          Start-Sleep 20
+          $p.Refresh(); $cpu2 = $p.TotalProcessorTime.TotalSeconds
+          $ws = [math]::Round($p.WorkingSet64 / 1MB); $pm = [math]::Round($p.PrivateMemorySize64 / 1MB)
+          $pct = [math]::Round(($cpu2 - $cpu1) / 20 / [Environment]::ProcessorCount * 100, 3)
+          Write-Host "::notice title=Idle usage::working set $ws MB, private $pm MB, CPU $pct % of this PC over 20 s"
+          $p.Kill()
       - name: Release
         shell: pwsh
         env:
