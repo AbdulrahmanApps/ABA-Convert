@@ -56,7 +56,7 @@ public partial class App : Application
         };
         var saved = Store.LoadSettings();
         Lang.Use(saved.Language.Length > 0 ? saved.Language : Lang.DefaultFor(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName));
-        MainWindow.TrayEnabled = true;
+        ABAConvert.MainWindow.TrayEnabled = true;
         window = new MainWindow();
         MainWindow = window;
         window.Closed += (_, _) => Shutdown();
