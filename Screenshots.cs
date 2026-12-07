@@ -237,23 +237,28 @@ public static class Screenshots
 
     public static string Folder(Settings s) => System.IO.Path.Combine(s.DefaultFolder, "Screenshots");
 
-    /// <summary>Saves the picture as a PNG and as a PDF in the Screenshots folder.</summary>
+    /// <summary>Saves the picture as a PNG in the Screenshots folder. A PDF is made later, on request.</summary>
     public static async Task<ShotEntry> SaveAsync(BitmapSource picture, Settings s, DateTime? now = null)
     {
         var folder = Folder(s);
         Directory.CreateDirectory(folder);
         var when = now ?? DateTime.Now;
         var stamp = when.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
-        var code = new string(Enumerable.Range(0, 4).Select(_ => Letters[Random.Shared.Next(Letters.Length)]).ToArray());
         var image = Paths.Unique(System.IO.Path.Combine(folder, $"SS_{stamp}_image.png"));
+        await Task.Run(() => Engine.SaveImage(picture, image, new ConvertOptions("PNG", 100, new Resize())));
+        return new ShotEntry { Image = image, Pdf = "", When = when };
+    }
+
+    /// <summary>Makes the PDF of a saved screenshot, next to its image, and returns its path.</summary>
+    public static async Task<string> MakePdfAsync(ShotEntry entry, Settings s)
+    {
+        var folder = System.IO.Path.GetDirectoryName(entry.Image)!;
+        var stamp = entry.When.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+        var code = new string(Enumerable.Range(0, 4).Select(_ => Letters[Random.Shared.Next(Letters.Length)]).ToArray());
         var pdf = Paths.Unique(System.IO.Path.Combine(folder, $"SS_{stamp}-{code}_pdf.pdf"));
         var quality = (int)Math.Clamp(s.Quality, 10, 100);
-        await Task.Run(async () =>
-        {
-            Engine.SaveImage(picture, image, new ConvertOptions("PNG", 100, new Resize()));
-            await Engine.ConvertAsync(new ConvertItem(image, FileKind.Image, new ImageEdit()), pdf, new ConvertOptions("PDF", quality, new Resize()), CancellationToken.None);
-        });
-        return new ShotEntry { Image = image, Pdf = pdf, When = when };
+        await Task.Run(() => Engine.ConvertAsync(new ConvertItem(entry.Image, FileKind.Image, new ImageEdit()), pdf, new ConvertOptions("PDF", quality, new Resize()), CancellationToken.None));
+        return pdf;
     }
 }
 

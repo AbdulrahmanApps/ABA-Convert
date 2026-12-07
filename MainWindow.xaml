@@ -152,7 +152,7 @@
         <Border Style="{StaticResource Card}">
           <StackPanel>
             <TextBlock Style="{StaticResource Heading}" Text="Screenshots"/>
-            <TextBlock Style="{StaticResource Hint}" Text="Press the key anywhere to capture an area. The picture and a PDF are saved in the Screenshots folder inside your default save location." Margin="0,4,0,12"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Press the key anywhere to capture an area. The picture is saved in the Screenshots folder inside your default save location. Make a PDF from the Screenshots tab." Margin="0,4,0,12"/>
             <CheckBox x:Name="ShotEnabled" Style="{StaticResource Switch}" Content="Screenshot key is on" Click="ShotSettingChanged"/>
             <DockPanel Margin="0,12,0,0">
               <Button DockPanel.Dock="Right" Content="Reset" Click="ResetKey" Margin="8,0,0,0"/>
@@ -161,7 +161,15 @@
             </DockPanel>
             <TextBlock x:Name="ShotNote" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#B91C1C"/>
             <CheckBox x:Name="ShotCopy" Style="{StaticResource Switch}" Content="Also copy the screenshot to the clipboard" Click="ShotSettingChanged" Margin="0,12,0,0"/>
-            <TextBlock Style="{StaticResource Hint}" Text="ABA Convert must stay open (it can be minimized) for the key to work." Margin="0,10,0,0"/>
+            <TextBlock Style="{StaticResource Hint}" Text="The screenshot key works while ABA Convert is running, including in the tray." Margin="0,10,0,0"/>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Heading}" Text="Background"/>
+            <CheckBox x:Name="TrayCheck" Style="{StaticResource Switch}" Content="Keep running in the tray when the window is closed" Click="TraySettingChanged" Margin="0,12,0,0"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Click the icon by the clock to open it again. Use Quit to close it completely." Margin="0,10,0,12"/>
+            <Button Content="Quit ABA Convert" Click="QuitApp" HorizontalAlignment="Left"/>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}">

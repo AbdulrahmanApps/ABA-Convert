@@ -16,6 +16,8 @@ public class Settings
     public bool ScreenshotsEnabled { get; set; } = true;
     public string ScreenshotKey { get; set; } = "Ctrl+Alt+S";
     public bool CopyScreenshot { get; set; } = true;
+    public bool KeepInTray { get; set; } = true;
+    public bool TrayHinted { get; set; }
 }
 
 public class HistoryEntry

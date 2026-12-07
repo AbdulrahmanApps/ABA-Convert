@@ -24,7 +24,10 @@ public partial class MainWindow : Window
     UpdateResult? update;
     readonly List<ShotEntry> shots = Store.LoadShots();
     readonly HotkeyHost hotkeys;
-    bool recording, shooting;
+    bool recording, shooting, quitting;
+    /// <summary>True only in the real app: closing the window then keeps ABA Convert running in the tray.</summary>
+    public static bool TrayEnabled { get; set; }
+    public event Action? HiddenToTray, LanguageChanged;
     readonly List<HistoryEntry> history = Store.LoadHistory();
     readonly List<QueueItem> queue = new();
     CancellationTokenSource? running;
@@ -42,6 +45,7 @@ public partial class MainWindow : Window
         FolderBox.Text = settings.DefaultFolder;
         ShotEnabled.IsChecked = settings.ScreenshotsEnabled;
         ShotCopy.IsChecked = settings.CopyScreenshot;
+        TrayCheck.IsChecked = settings.KeepInTray;
         hotkeys = new HotkeyHost(this);
         hotkeys.Pressed += () => TakeScreenshot();
         PreviewKeyDown += RecordKey;
@@ -64,6 +68,13 @@ public partial class MainWindow : Window
         };
         Closing += (_, e) =>
         {
+            if (TrayEnabled && settings.KeepInTray && !quitting)
+            {
+                e.Cancel = true;
+                Hide();
+                if (!settings.TrayHinted) { settings.TrayHinted = true; SaveSettings(); HiddenToTray?.Invoke(); }
+                return;
+            }
             if (running == null) return;
             running.Cancel(); e.Cancel = true; Status.Text = Lang.T("Cancelling. Close the window again in a moment.");
         };
@@ -84,6 +95,7 @@ public partial class MainWindow : Window
         if (update == null) UpdateText.Text = Lang.F("You are using version {0}.", Updates.Current);
         else ShowUpdate();
         Status.Text = "";
+        LanguageChanged?.Invoke();
         QualityText.FlowDirection = FolderBox.FlowDirection = FlowDirection.LeftToRight;
         RefreshQueue();
         RefreshHistory();
@@ -530,7 +542,14 @@ public partial class MainWindow : Window
 
     void TakeShot(object sender, RoutedEventArgs e) => TakeScreenshot();
 
-    /// <summary>Hides this window, copies the screen, lets the person choose an area, then saves it as an image and a PDF.</summary>
+    void TraySettingChanged(object sender, RoutedEventArgs e) { settings.KeepInTray = TrayCheck.IsChecked == true; SaveSettings(); }
+
+    void QuitApp(object sender, RoutedEventArgs e) => Quit();
+
+    /// <summary>Really closes the app, even when it would otherwise stay in the tray.</summary>
+    public void Quit() { quitting = true; Close(); }
+
+    /// <summary>Hides this window, copies the screen, lets the person choose an area, then saves it as an image.</summary>
     public async void TakeScreenshot()
     {
         if (shooting || recording) return;
@@ -588,12 +607,12 @@ public partial class MainWindow : Window
             try { picture = hasImage ? new Image { Source = Engine.Load(entry.Image, 96), Stretch = Stretch.Uniform } : Label("PNG"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException) { picture = Label("PNG"); }
             var openImage = SmallButton(Lang.T("Open image"), () => Open(entry.Image), true);
-            var openPdf = SmallButton(Lang.T("Open PDF"), () => Open(entry.Pdf));
+            var openPdf = hasPdf ? SmallButton(Lang.T("Open PDF"), () => Open(entry.Pdf)) : SmallButton(Lang.T("Make PDF"), () => MakePdf(entry));
             var reveal = SmallButton(Lang.T("Show in folder"), () => Reveal(hasImage ? entry.Image : entry.Pdf));
             var delete = SmallButton(Lang.T("Delete file"), () => DeleteShot(entry));
             var remove = SmallButton(Lang.T("Remove"), () => { shots.Remove(entry); SaveShots(); RefreshShots(); });
             remove.ToolTip = Lang.T("Remove from the list (keeps the files)");
-            openImage.IsEnabled = hasImage; openPdf.IsEnabled = hasPdf; reveal.IsEnabled = delete.IsEnabled = hasImage || hasPdf;
+            openImage.IsEnabled = hasImage; openPdf.IsEnabled = hasPdf || hasImage; reveal.IsEnabled = delete.IsEnabled = hasImage || hasPdf;
             var detail = $"{entry.When:g}  •  {(hasImage ? Size(entry.Image) : Lang.T("File moved or deleted"))}";
             var row = Row(picture, Path.GetFileName(entry.Image), detail, true, openImage, openPdf, reveal, delete, remove);
             row.ToolTip = entry.Image;
@@ -601,6 +620,25 @@ public partial class MainWindow : Window
         }
         ShotsEmpty.Text = shots.Count > 0 ? "" : Lang.T("Screenshots you take will appear here.");
         ClearShotsButton.IsEnabled = shots.Count > 0;
+    }
+
+    /// <summary>Makes the PDF of a screenshot and copies that PDF file to the clipboard.</summary>
+    async void MakePdf(ShotEntry entry)
+    {
+        try
+        {
+            var pdf = await Screenshots.MakePdfAsync(entry, settings);
+            entry.Pdf = pdf;
+            SaveShots(); RefreshShots();
+            bool copied = true;
+            try { Clipboard.SetFileDropList(new System.Collections.Specialized.StringCollection { pdf }); }
+            catch (System.Runtime.InteropServices.ExternalException) { copied = false; }
+            Toast.Show(Lang.T("PDF ready"), Lang.T(copied ? "Copied to the clipboard. Click to open the folder." : "Click to open the folder"), () => Reveal(pdf));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Toast.Show(Lang.T("Couldn't make the PDF"), ex.Message, () => { });
+        }
     }
 
     void DeleteShot(ShotEntry entry)

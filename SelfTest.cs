@@ -189,13 +189,16 @@ static class SelfTest
             return Task.CompletedTask;
         });
 
-        await Test("screenshots are saved as an image and a PDF", async () =>
+        await Test("screenshots are saved as an image, and a PDF is made on request", async () =>
         {
             var settings = new Settings { DefaultFolder = Path.Combine(work, "shots") };
             var entry = await Screenshots.SaveAsync(Picture(300, 200), settings, new DateTime(2026, 12, 6, 10, 30, 15));
             var folder = Path.Combine(settings.DefaultFolder, "Screenshots");
-            Check(Path.GetDirectoryName(entry.Image) == folder && Path.GetDirectoryName(entry.Pdf) == folder, "folder");
+            Check(Path.GetDirectoryName(entry.Image) == folder, "folder");
             Check(Path.GetFileName(entry.Image) == "SS_2026-12-06_10-30-15_image.png", Path.GetFileName(entry.Image));
+            Check(entry.Pdf == "" && Directory.GetFiles(folder, "*.pdf").Length == 0, "a PDF was made without being asked");
+            entry.Pdf = await Screenshots.MakePdfAsync(entry, settings);
+            Check(Path.GetDirectoryName(entry.Pdf) == folder, "pdf folder");
             Check(System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(entry.Pdf), @"^SS_2026-12-06_10-30-15-[A-Z0-9]{4}_pdf\.pdf$"), Path.GetFileName(entry.Pdf));
             Check(File.ReadAllBytes(entry.Pdf).Take(5).SequenceEqual("%PDF-"u8.ToArray()), "not a PDF");
             var back = Engine.Load(entry.Image);

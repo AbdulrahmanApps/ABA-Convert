@@ -3,13 +3,15 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ABA Convert</AssemblyName>
     <RootNamespace>ABAConvert</RootNamespace>
     <Product>ABA Convert</Product>
     <AssemblyTitle>ABA Convert</AssemblyTitle>
-    <Version>2.1.1</Version>
+    <Version>2.1.2</Version>
     <Company>Abdulrahman Apps (ABA)</Company>
     <Authors>Abdulrahman Apps (ABA)</Authors>
     <Copyright>Made by Abdulrahman Apps (ABA) - github.com/AbdulrahmanApps</Copyright>
@@ -17,6 +19,8 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
     <Resource Include="app.ico" />
     <Resource Include="logo.png" />
     <Resource Include="Fonts\*.ttf" />

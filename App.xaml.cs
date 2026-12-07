@@ -5,6 +5,13 @@ namespace ABAConvert;
 
 public partial class App : Application
 {
+    Mutex? single;
+    EventWaitHandle? showSignal;
+    Tray? tray;
+    MainWindow? window;
+
+    static string Pending => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ABA Convert", "pending.txt");
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -26,6 +33,22 @@ public partial class App : Application
             Shutdown(await Updates.LiveTestAsync(Path.GetFullPath(e.Args[1])));
             return;
         }
+        single = new Mutex(true, @"Local\ABAConvert", out var first);
+        showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\ABAConvert.Show");
+        if (!first)
+        {
+            // Another copy is already running (maybe in the tray): hand it the files and bring it up.
+            var forward = e.Args.Where(File.Exists).Select(Path.GetFullPath).ToArray();
+            try
+            {
+                if (forward.Length > 0) { Directory.CreateDirectory(Path.GetDirectoryName(Pending)!); File.AppendAllLines(Pending, forward); }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            showSignal.Set();
+            Shutdown();
+            return;
+        }
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
         DispatcherUnhandledException += (_, args) =>
         {
             MessageBox.Show(args.Exception.Message, "ABA Convert", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -33,9 +56,42 @@ public partial class App : Application
         };
         var saved = Store.LoadSettings();
         Lang.Use(saved.Language.Length > 0 ? saved.Language : Lang.DefaultFor(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName));
-        MainWindow = new MainWindow();
-        MainWindow.Show();
+        MainWindow.TrayEnabled = true;
+        window = new MainWindow();
+        MainWindow = window;
+        window.Closed += (_, _) => Shutdown();
+        tray = new Tray(Bring, () => window.Quit());
+        window.LanguageChanged += () => tray.Retitle();
+        window.HiddenToTray += () => tray.Balloon("ABA Convert", Lang.T("Still running in the tray. Click the icon to open it."));
+        window.Show();
         var files = e.Args.Where(File.Exists).ToArray();
-        if (files.Length > 0) ((MainWindow)MainWindow).AddFiles(files);
+        if (files.Length > 0) window.AddFiles(files);
+        var signal = showSignal;
+        new Thread(() => { while (signal.WaitOne()) Dispatcher.BeginInvoke(Bring); }) { IsBackground = true }.Start();
+    }
+
+    void Bring()
+    {
+        if (window == null) return;
+        try
+        {
+            if (File.Exists(Pending))
+            {
+                var files = File.ReadAllLines(Pending).Where(File.Exists).ToArray();
+                File.Delete(Pending);
+                if (files.Length > 0) window.AddFiles(files);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        tray?.Dispose();
+        single?.Dispose();
+        base.OnExit(e);
     }
 }
