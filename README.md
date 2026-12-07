@@ -13,15 +13,6 @@ Drop your files in, pick what you want them to become, and you're done. If a pic
 ![ABA Convert](screenshots/2-convert.png)
 
 ## Features | المميزات
-
-- Turning pictures into other picture types, or into a PDF
-- Turning Word documents (.docx) into PDF. If you have Word or LibreOffice it uses them, and if you don't, it still works
-- Getting the pages of a PDF out as images
-- Converting a whole bunch of files in one go
-- Finding things you converted earlier in the history
-- Taking a screenshot of part of your screen with a key you choose. It's saved as an image and a PDF, and a Screenshots tab keeps track of them
-- Using it in English or Arabic. You can switch any time in Settings
-
 <div dir="rtl">
 
 - تحويل الصور لأي صيغة ثانية، أو إلى PDF.
@@ -35,9 +26,6 @@ Drop your files in, pick what you want them to become, and you're done. If a pic
 </div>
 
 ## Download | تحميل
-
-Grab the app from the [latest release](../../releases/latest) and open it.
-
 <div dir="rtl">
 
 حمّل التطبيق من [آخر إصدار](../../releases/latest) وشغّله.
