@@ -207,6 +207,41 @@ static class SelfTest
             Check(Store.LoadShots().Single().Pdf == entry.Pdf, "list not saved");
         });
 
+        await Test("screenshots follow the save and copy choices", async () =>
+        {
+            Settings Make(string name, string save, bool copy, string copyAs) => new() { DefaultFolder = Path.Combine(work, name), SaveAs = save, CopyScreenshot = copy, CopyAs = copyAs };
+            string[] Files(Settings s, string pattern) => Directory.Exists(Screenshots.Folder(s)) ? Directory.GetFiles(Screenshots.Folder(s), pattern) : [];
+            bool IsPdf(string path) => File.ReadAllBytes(path).Take(5).SequenceEqual("%PDF-"u8.ToArray());
+
+            var both = Make("save-both", "both", true, "photo");
+            var r = await Screenshots.TakeAsync(Picture(120, 90), both, new DateTime(2026, 12, 7, 9, 0, 0));
+            Check(File.Exists(r.Entry.Image) && File.Exists(r.Entry.Pdf) && IsPdf(r.Entry.Pdf) && r.CopyPdf == r.Entry.Pdf, "both");
+
+            var pdfOnly = Make("save-pdf", "pdf", false, "photo");
+            r = await Screenshots.TakeAsync(Picture(120, 90), pdfOnly, new DateTime(2026, 12, 7, 9, 0, 1));
+            Check(r.Entry.Image == "" && File.Exists(r.Entry.Pdf) && IsPdf(r.Entry.Pdf), "pdf only");
+            Check(Files(pdfOnly, "*.png").Length == 0 && Files(pdfOnly, "*.pdf").Length == 1, "a picture was left in the folder");
+            Check(Directory.GetFiles(Screenshots.TempFolder, "shot-*.png").Length == 0, "temporary picture not removed");
+
+            var photo = Make("save-photo", "photo", true, "photo");
+            r = await Screenshots.TakeAsync(Picture(120, 90), photo, new DateTime(2026, 12, 7, 9, 0, 2));
+            Check(File.Exists(r.Entry.Image) && r.Entry.Pdf == "" && r.CopyPdf == null && Files(photo, "*.pdf").Length == 0, "photo only");
+
+            var copyPdf = Make("copy-pdf", "photo", true, "pdf");
+            r = await Screenshots.TakeAsync(Picture(120, 90), copyPdf, new DateTime(2026, 12, 7, 9, 0, 3));
+            Check(r.CopyPdf != null && IsPdf(r.CopyPdf) && !r.CopyPdf.StartsWith(Screenshots.Folder(copyPdf)), "copy as PDF");
+            Check(Files(copyPdf, "*.pdf").Length == 0 && Files(copyPdf, "*.png").Length == 1 && r.Entry.Pdf == "", "copy as PDF must not save a PDF");
+
+            var noCopy = Make("copy-off", "photo", false, "pdf");
+            r = await Screenshots.TakeAsync(Picture(120, 90), noCopy, new DateTime(2026, 12, 7, 9, 0, 4));
+            Check(r.CopyPdf == null, "copy off still made a PDF");
+
+            var round = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(new Settings { CopyAs = "pdf", SaveAs = "both", DockedSections = ["updates"] }))!;
+            Check(round.CopyAs == "pdf" && round.SaveAs == "both" && round.DockedSections.SequenceEqual(["updates"]), "settings not kept");
+            var fresh = new Settings();
+            Check(fresh.CopyAs == "photo" && fresh.SaveAs == "photo" && fresh.DockedSections.Count == 0, "defaults");
+        });
+
         await Test("the screen can be copied and an area chosen", () =>
         {
             // The real screen copy is only measured here, never saved.
@@ -257,6 +292,13 @@ static class SelfTest
             second.SettingsPage.ScrollToEnd();
             await Shot(second.Root, "12-settings-bottom");
             second.SettingsPage.ScrollToHome();
+            var sections = second.SettingsStack.Children.OfType<System.Windows.Controls.Expander>().ToList();
+            Check(sections.Count == 6 && sections.All(x => x.IsExpanded), "settings sections should all start open");
+            second.SetSections(false);
+            Check(sections.All(x => !x.IsExpanded) && Store.LoadSettings().DockedSections.Count == 6, "docking was not kept");
+            await Shot(second.Root, "14-settings-docked");
+            second.SetSections(true);
+            Check(sections.All(x => x.IsExpanded) && Store.LoadSettings().DockedSections.Count == 0, "opening was not kept");
             second.Show("screenshots");
             await Shot(second.Root, "10-screenshots");
             second.Show("settings");

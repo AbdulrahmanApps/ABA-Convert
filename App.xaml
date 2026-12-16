@@ -13,6 +13,36 @@
     <Style x:Key="Glyph" TargetType="TextBlock"><Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
     <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="18"/><Setter Property="Margin" Value="0,0,0,12"/></Style>
 
+    <Style x:Key="Section" TargetType="Expander">
+      <Setter Property="IsExpanded" Value="True"/><Setter Property="Margin" Value="0,0,0,12"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
+        <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12">
+          <DockPanel>
+            <ToggleButton x:Name="head" DockPanel.Dock="Top" Cursor="Hand" Focusable="True" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" AutomationProperties.Name="{Binding Header.Text, RelativeSource={RelativeSource TemplatedParent}}">
+              <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+                <Border x:Name="hb" Background="Transparent" CornerRadius="12" Padding="18,14">
+                  <DockPanel LastChildFill="True">
+                    <TextBlock x:Name="chev" DockPanel.Dock="Right" Style="{StaticResource Glyph}" Text="&#xE70D;" Foreground="{StaticResource Muted}" FontSize="12"/>
+                    <ContentPresenter ContentSource="Content" VerticalAlignment="Center"/>
+                  </DockPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hb" Property="Background" Value="#F9FAFB"/></Trigger>
+                  <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="hb" Property="Background" Value="#F3F4F6"/></Trigger>
+                  <Trigger Property="IsChecked" Value="False"><Setter TargetName="chev" Property="Text" Value="&#xE76C;"/></Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate></ToggleButton.Template>
+              <ContentPresenter ContentSource="Header"/>
+            </ToggleButton>
+            <ContentPresenter x:Name="body" Margin="18,0,18,18"/>
+          </DockPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsExpanded" Value="False"><Setter TargetName="body" Property="Visibility" Value="Collapsed"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
     <Style TargetType="Button">
       <Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="BorderBrush" Value="#D1D5DB"/>
       <Setter Property="Padding" Value="14,7"/><Setter Property="Cursor" Value="Hand"/>

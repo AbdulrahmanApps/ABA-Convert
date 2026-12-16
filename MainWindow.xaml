@@ -119,20 +119,22 @@
     <!-- Settings -->
     <ScrollViewer x:Name="SettingsPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
       <StackPanel x:Name="SettingsStack" Margin="28,22">
-        <TextBlock Style="{StaticResource Title}" Text="Settings" Margin="0,0,0,14"/>
-        <Border Style="{StaticResource Card}">
-          <StackPanel>
-            <TextBlock Style="{StaticResource Heading}" Text="Language" Margin="0,0,0,10"/>
-            <StackPanel Orientation="Horizontal">
-              <RadioButton x:Name="EnglishChip" Style="{StaticResource Chip}" GroupName="lang" Content="English" Tag="en" Click="LanguagePicked"/>
-              <RadioButton x:Name="ArabicChip" Style="{StaticResource Chip}" GroupName="lang" Content="العربية" Tag="ar" Click="LanguagePicked"/>
-            </StackPanel>
+        <TextBlock Style="{StaticResource Title}" Text="Settings" Margin="0,0,0,10"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+          <Button Content="Open all" Click="OpenAllSections" Padding="12,5"/>
+          <Button Content="Dock all" Click="DockAllSections" Padding="12,5" Margin="8,0,0,0"/>
+        </StackPanel>
+        <Expander Style="{StaticResource Section}" Tag="language" Expanded="SectionToggled" Collapsed="SectionToggled">
+          <Expander.Header><TextBlock Style="{StaticResource Heading}" Text="Language"/></Expander.Header>
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="EnglishChip" Style="{StaticResource Chip}" GroupName="lang" Content="English" Tag="en" Click="LanguagePicked"/>
+            <RadioButton x:Name="ArabicChip" Style="{StaticResource Chip}" GroupName="lang" Content="العربية" Tag="ar" Click="LanguagePicked"/>
           </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}">
+        </Expander>
+        <Expander Style="{StaticResource Section}" Tag="folder" Expanded="SectionToggled" Collapsed="SectionToggled">
+          <Expander.Header><TextBlock Style="{StaticResource Heading}" Text="Default save location"/></Expander.Header>
           <StackPanel>
-            <TextBlock Style="{StaticResource Heading}" Text="Default save location"/>
-            <TextBlock Style="{StaticResource Hint}" Text="When ON, converted files are saved to this folder without asking." Margin="0,4,0,12"/>
+            <TextBlock Style="{StaticResource Hint}" Text="When ON, converted files are saved to this folder without asking." Margin="0,0,0,12"/>
             <CheckBox x:Name="UseDefault" Style="{StaticResource Switch}" Content="Use default location" Click="SettingChanged"/>
             <DockPanel Margin="0,12,0,0">
               <Button DockPanel.Dock="Right" Content="Change folder" Click="ChooseFolder" Margin="8,0,0,0"/>
@@ -141,18 +143,18 @@
             </DockPanel>
             <CheckBox x:Name="OpenAfter" Style="{StaticResource Switch}" Content="Open the folder after converting" Click="SettingChanged" Margin="0,16,0,0"/>
           </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}">
+        </Expander>
+        <Expander Style="{StaticResource Section}" Tag="formats" Expanded="SectionToggled" Collapsed="SectionToggled">
+          <Expander.Header><TextBlock Style="{StaticResource Heading}" Text="Output formats"/></Expander.Header>
           <StackPanel>
-            <TextBlock Style="{StaticResource Heading}" Text="Output formats"/>
-            <TextBlock Style="{StaticResource Hint}" Text="Choose which formats appear on the Convert page." Margin="0,4,0,12"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Choose which formats appear on the Convert page." Margin="0,0,0,12"/>
             <WrapPanel x:Name="FormatPrefs"/>
           </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}">
+        </Expander>
+        <Expander Style="{StaticResource Section}" Tag="screenshots" Expanded="SectionToggled" Collapsed="SectionToggled">
+          <Expander.Header><TextBlock Style="{StaticResource Heading}" Text="Screenshots"/></Expander.Header>
           <StackPanel>
-            <TextBlock Style="{StaticResource Heading}" Text="Screenshots"/>
-            <TextBlock Style="{StaticResource Hint}" Text="Press the key anywhere to capture an area. The picture is saved in the Screenshots folder inside your default save location. Make a PDF from the Screenshots tab." Margin="0,4,0,12"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Press the key anywhere to capture an area. Files are saved in the Screenshots folder inside your default save location." Margin="0,0,0,12"/>
             <CheckBox x:Name="ShotEnabled" Style="{StaticResource Switch}" Content="Screenshot key is on" Click="ShotSettingChanged"/>
             <DockPanel Margin="0,12,0,0">
               <Button DockPanel.Dock="Right" Content="Reset" Click="ResetKey" Margin="8,0,0,0"/>
@@ -160,22 +162,33 @@
               <TextBox x:Name="ShotKeyBox" IsReadOnly="True" FlowDirection="LeftToRight" Padding="8,6" BorderBrush="#D1D5DB" AutomationProperties.Name="Screenshot key"/>
             </DockPanel>
             <TextBlock x:Name="ShotNote" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#B91C1C"/>
-            <CheckBox x:Name="ShotCopy" Style="{StaticResource Switch}" Content="Also copy the screenshot to the clipboard" Click="ShotSettingChanged" Margin="0,12,0,0"/>
-            <TextBlock Style="{StaticResource Hint}" Text="The screenshot key works while ABA Convert is running, including in the tray." Margin="0,10,0,0"/>
+            <TextBlock Style="{StaticResource Heading}" Text="Copy after screenshot as" FontSize="13" Margin="0,16,0,8"/>
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="CopyPhoto" Style="{StaticResource Chip}" GroupName="copyas" Content="Photo" Tag="photo" Click="CopyAsPicked"/>
+              <RadioButton x:Name="CopyPdf" Style="{StaticResource Chip}" GroupName="copyas" Content="PDF" Tag="pdf" Click="CopyAsPicked"/>
+              <RadioButton x:Name="CopyNone" Style="{StaticResource Chip}" GroupName="copyas" Content="Don't copy" Tag="none" Click="CopyAsPicked"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Heading}" Text="Save after screenshot as" FontSize="13" Margin="0,8,0,8"/>
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="SavePhoto" Style="{StaticResource Chip}" GroupName="saveas" Content="Photo" Tag="photo" Click="SaveAsPicked"/>
+              <RadioButton x:Name="SavePdf" Style="{StaticResource Chip}" GroupName="saveas" Content="PDF" Tag="pdf" Click="SaveAsPicked"/>
+              <RadioButton x:Name="SaveBoth" Style="{StaticResource Chip}" GroupName="saveas" Content="Both" Tag="both" Click="SaveAsPicked"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Hint}" Text="The screenshot key works while ABA Convert is running, including in the tray." Margin="0,2,0,0"/>
           </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}">
+        </Expander>
+        <Expander Style="{StaticResource Section}" Tag="background" Expanded="SectionToggled" Collapsed="SectionToggled">
+          <Expander.Header><TextBlock Style="{StaticResource Heading}" Text="Background"/></Expander.Header>
           <StackPanel>
-            <TextBlock Style="{StaticResource Heading}" Text="Background"/>
-            <CheckBox x:Name="TrayCheck" Style="{StaticResource Switch}" Content="Keep running in the tray when the window is closed" Click="TraySettingChanged" Margin="0,12,0,0"/>
+            <CheckBox x:Name="TrayCheck" Style="{StaticResource Switch}" Content="Keep running in the tray when the window is closed" Click="TraySettingChanged"/>
             <TextBlock Style="{StaticResource Hint}" Text="Click the icon by the clock to open it again. Use Quit to close it completely." Margin="0,10,0,12"/>
             <Button Content="Quit ABA Convert" Click="QuitApp" HorizontalAlignment="Left"/>
           </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}">
+        </Expander>
+        <Expander Style="{StaticResource Section}" Tag="updates" Expanded="SectionToggled" Collapsed="SectionToggled">
+          <Expander.Header><TextBlock Style="{StaticResource Heading}" Text="Updates"/></Expander.Header>
           <StackPanel>
-            <TextBlock Style="{StaticResource Heading}" Text="Updates"/>
-            <TextBlock x:Name="UpdateText" Style="{StaticResource Hint}" Margin="0,4,0,12"/>
+            <TextBlock x:Name="UpdateText" Style="{StaticResource Hint}" Margin="0,0,0,12"/>
             <StackPanel Orientation="Horizontal">
               <Button x:Name="UpdateButton" Content="Check for updates" Click="CheckUpdates"/>
               <Button x:Name="InstallButton" Style="{StaticResource Primary}" Content="Download and install" Click="InstallUpdate" Margin="8,0,0,0" Visibility="Collapsed"/>
@@ -183,7 +196,7 @@
             </StackPanel>
             <ProgressBar x:Name="UpdateProgress" Height="6" Maximum="1" Margin="0,10,0,0" Foreground="{StaticResource Accent}" Visibility="Collapsed"/>
           </StackPanel>
-        </Border>
+        </Expander>
         <TextBlock Style="{StaticResource Hint}" Text="Your files are converted on this PC and are never uploaded. The internet is only used when you check for updates."/>
       </StackPanel>
     </ScrollViewer>

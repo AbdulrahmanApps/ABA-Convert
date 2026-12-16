@@ -16,6 +16,12 @@ public class Settings
     public bool ScreenshotsEnabled { get; set; } = true;
     public string ScreenshotKey { get; set; } = "Ctrl+Alt+S";
     public bool CopyScreenshot { get; set; } = true;
+    /// <summary>What is copied after a screenshot: "photo" or "pdf" (when CopyScreenshot is on).</summary>
+    public string CopyAs { get; set; } = "photo";
+    /// <summary>What is saved after a screenshot: "photo", "pdf" or "both".</summary>
+    public string SaveAs { get; set; } = "photo";
+    /// <summary>Settings sections that are docked (closed). Empty means all are open.</summary>
+    public List<string> DockedSections { get; set; } = new();
     public bool KeepInTray { get; set; } = true;
     public bool TrayHinted { get; set; }
 }

@@ -33,8 +33,10 @@ public partial class App : Application
             Shutdown(await Updates.LiveTestAsync(Path.GetFullPath(e.Args[1])));
             return;
         }
+        Preload.Run();
         single = new Mutex(true, @"Local\ABAConvert", out var first);
         showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\ABAConvert.Show");
+        if (!first && TakeOverFromOldCopy(single)) first = true;
         if (!first)
         {
             // Another copy is already running (maybe in the tray): hand it the files and bring it up.
@@ -68,6 +70,37 @@ public partial class App : Application
         if (files.Length > 0) window.AddFiles(files);
         var signal = showSignal;
         new Thread(() => { while (signal.WaitOne()) Dispatcher.BeginInvoke(Bring); }) { IsBackground = true }.Start();
+    }
+
+    /// <summary>A copy that started before this exe file was saved is out of date; when its exe was replaced while it ran it can fail
+    /// in odd ways. It is closed so that the new exe simply takes over. Returns true when this copy now owns the app.</summary>
+    static bool TakeOverFromOldCopy(Mutex single)
+    {
+        try
+        {
+            var exe = Environment.ProcessPath!;
+            var saved = File.GetLastWriteTimeUtc(exe);
+            bool closed = false;
+            foreach (var other in System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
+            {
+                using (other)
+                {
+                    if (other.Id == Environment.ProcessId) continue;
+                    try
+                    {
+                        if (other.StartTime.ToUniversalTime() >= saved) continue;
+                        other.Kill();
+                        other.WaitForExit(3000);
+                        closed = true;
+                    }
+                    catch (Exception e) when (e is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception) { }
+                }
+            }
+            if (!closed) return false;
+            try { return single.WaitOne(3000); }
+            catch (AbandonedMutexException) { return true; }   // the closed copy owned it; now this one does
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     void Bring()

@@ -44,7 +44,15 @@ public partial class MainWindow : Window
         OpenAfter.IsChecked = settings.OpenFolderAfter;
         FolderBox.Text = settings.DefaultFolder;
         ShotEnabled.IsChecked = settings.ScreenshotsEnabled;
-        ShotCopy.IsChecked = settings.CopyScreenshot;
+        CopyPhoto.IsChecked = settings.CopyScreenshot && settings.CopyAs != "pdf";
+        CopyPdf.IsChecked = settings.CopyScreenshot && settings.CopyAs == "pdf";
+        CopyNone.IsChecked = !settings.CopyScreenshot;
+        SavePdf.IsChecked = settings.SaveAs == "pdf";
+        SaveBoth.IsChecked = settings.SaveAs == "both";
+        SavePhoto.IsChecked = settings.SaveAs is not ("pdf" or "both");
+        foreach (var section in SettingsStack.Children.OfType<Expander>())
+            if (section.Tag is string name && settings.DockedSections.Contains(name)) section.IsExpanded = false;
+        sectionsReady = true;
         TrayCheck.IsChecked = settings.KeepInTray;
         hotkeys = new HotkeyHost(this);
         hotkeys.Pressed += () => TakeScreenshot();
@@ -504,9 +512,40 @@ public partial class MainWindow : Window
     void ShotSettingChanged(object sender, RoutedEventArgs e)
     {
         settings.ScreenshotsEnabled = ShotEnabled.IsChecked == true;
-        settings.CopyScreenshot = ShotCopy.IsChecked == true;
         SaveSettings(); ApplyHotkey();
     }
+
+    void CopyAsPicked(object sender, RoutedEventArgs e)
+    {
+        var choice = (string)((RadioButton)sender).Tag;
+        settings.CopyScreenshot = choice != "none";
+        if (choice != "none") settings.CopyAs = choice;
+        SaveSettings();
+    }
+
+    void SaveAsPicked(object sender, RoutedEventArgs e)
+    {
+        settings.SaveAs = (string)((RadioButton)sender).Tag;
+        SaveSettings();
+    }
+
+    bool sectionsReady;
+
+    /// <summary>Remembers which settings sections are docked.</summary>
+    void SectionToggled(object sender, RoutedEventArgs e)
+    {
+        if (!sectionsReady || sender is not Expander { Tag: string name } section) return;
+        settings.DockedSections.Remove(name);
+        if (!section.IsExpanded) settings.DockedSections.Add(name);
+        SaveSettings();
+    }
+
+    /// <summary>Opens or docks every settings section (used by the two buttons and by the build's tests).</summary>
+    public void SetSections(bool open) { foreach (var s in SettingsStack.Children.OfType<Expander>()) s.IsExpanded = open; }
+
+    void OpenAllSections(object sender, RoutedEventArgs e) { foreach (var s in SettingsStack.Children.OfType<Expander>()) s.IsExpanded = true; }
+
+    void DockAllSections(object sender, RoutedEventArgs e) { foreach (var s in SettingsStack.Children.OfType<Expander>()) s.IsExpanded = false; }
 
     void ChangeKey(object sender, RoutedEventArgs e)
     {
@@ -573,16 +612,22 @@ public partial class MainWindow : Window
             selection.ShowDialog();
             if (wasVisible) WindowState = state;
             if (selection.Result is not BitmapSource picture) return;
-            var entry = await Screenshots.SaveAsync(picture, settings);
+            var result = await Screenshots.TakeAsync(picture, settings);
+            var entry = result.Entry;
             shots.Insert(0, entry);
             if (shots.Count > 500) shots.RemoveRange(500, shots.Count - 500);
             SaveShots(); RefreshShots();
             if (settings.CopyScreenshot)
             {
-                try { Clipboard.SetImage(picture); }
+                try
+                {
+                    if (settings.CopyAs == "pdf" && result.CopyPdf != null) Clipboard.SetFileDropList(new System.Collections.Specialized.StringCollection { result.CopyPdf });
+                    else Clipboard.SetImage(picture);
+                }
                 catch (System.Runtime.InteropServices.ExternalException) { }
             }
-            Toast.Show(Lang.T("Screenshot saved"), Lang.T("Click to open the folder"), () => Reveal(entry.Image));
+            var shown = entry.Image.Length > 0 ? entry.Image : entry.Pdf;
+            Toast.Show(Lang.T("Screenshot saved"), Lang.T("Click to open the folder"), () => Reveal(shown));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
@@ -603,9 +648,10 @@ public partial class MainWindow : Window
         foreach (var s in shots.Take(100))
         {
             var entry = s;
+            bool pdfOnly = entry.Image.Length == 0;
             bool hasImage = File.Exists(entry.Image), hasPdf = File.Exists(entry.Pdf);
             UIElement picture;
-            try { picture = hasImage ? new Image { Source = Engine.Load(entry.Image, 96), Stretch = Stretch.Uniform } : Label("PNG"); }
+            try { picture = hasImage ? new Image { Source = Engine.Load(entry.Image, 96), Stretch = Stretch.Uniform } : Label(pdfOnly ? "PDF" : "PNG"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException) { picture = Label("PNG"); }
             var openImage = SmallButton(Lang.T("Open image"), () => Open(entry.Image), true);
             var openPdf = hasPdf ? SmallButton(Lang.T("Open PDF"), () => Open(entry.Pdf)) : SmallButton(Lang.T("Make PDF"), () => MakePdf(entry));
@@ -614,9 +660,12 @@ public partial class MainWindow : Window
             var remove = SmallButton(Lang.T("Remove"), () => { shots.Remove(entry); SaveShots(); RefreshShots(); });
             remove.ToolTip = Lang.T("Remove from the list (keeps the files)");
             openImage.IsEnabled = hasImage; openPdf.IsEnabled = hasPdf || hasImage; reveal.IsEnabled = delete.IsEnabled = hasImage || hasPdf;
-            var detail = $"{entry.When:g}  •  {(hasImage ? Size(entry.Image) : Lang.T("File moved or deleted"))}";
-            var row = Row(picture, Path.GetFileName(entry.Image), detail, true, openImage, openPdf, reveal, delete, remove);
-            row.ToolTip = entry.Image;
+            var main = pdfOnly ? entry.Pdf : entry.Image;
+            var detail = $"{entry.When:g}  •  {(File.Exists(main) ? Size(main) : Lang.T("File moved or deleted"))}";
+            var row = pdfOnly
+                ? Row(picture, Path.GetFileName(main), detail, true, openPdf, reveal, delete, remove)
+                : Row(picture, Path.GetFileName(main), detail, true, openImage, openPdf, reveal, delete, remove);
+            row.ToolTip = main;
             ShotsList.Items.Add(row);
         }
         ShotsEmpty.Text = shots.Count > 0 ? "" : Lang.T("Screenshots you take will appear here.");

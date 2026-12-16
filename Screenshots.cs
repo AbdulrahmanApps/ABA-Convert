@@ -231,6 +231,8 @@ sealed class SelectionWindow : Window
     }
 }
 
+public sealed record ShotResult(ShotEntry Entry, string? CopyPdf);
+
 public static class Screenshots
 {
     const string Letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -250,15 +252,64 @@ public static class Screenshots
     }
 
     /// <summary>Makes the PDF of a saved screenshot, next to its image, and returns its path.</summary>
-    public static async Task<string> MakePdfAsync(ShotEntry entry, Settings s)
+    public static Task<string> MakePdfAsync(ShotEntry entry, Settings s) => PdfAsync(entry.Image, System.IO.Path.GetDirectoryName(entry.Image)!, entry.When, s);
+
+    static async Task<string> PdfAsync(string image, string folder, DateTime when, Settings s)
     {
-        var folder = System.IO.Path.GetDirectoryName(entry.Image)!;
-        var stamp = entry.When.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+        var stamp = when.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
         var code = new string(Enumerable.Range(0, 4).Select(_ => Letters[Random.Shared.Next(Letters.Length)]).ToArray());
         var pdf = Paths.Unique(System.IO.Path.Combine(folder, $"SS_{stamp}-{code}_pdf.pdf"));
         var quality = (int)Math.Clamp(s.Quality, 10, 100);
-        await Task.Run(() => Engine.ConvertAsync(new ConvertItem(entry.Image, FileKind.Image, new ImageEdit()), pdf, new ConvertOptions("PDF", quality, new Resize()), CancellationToken.None));
+        await Task.Run(() => Engine.ConvertAsync(new ConvertItem(image, FileKind.Image, new ImageEdit()), pdf, new ConvertOptions("PDF", quality, new Resize()), CancellationToken.None));
         return pdf;
+    }
+
+    /// <summary>Where short-lived files go: a PDF made only to be copied, and the picture of a PDF-only screenshot.</summary>
+    public static string TempFolder => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ABA Convert");
+
+    /// <summary>Saves a screenshot the way the settings say (photo, PDF or both) and, when a PDF is to be copied, makes sure that file exists.</summary>
+    public static async Task<ShotResult> TakeAsync(BitmapSource picture, Settings s, DateTime? now = null)
+    {
+        var folder = Folder(s);
+        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(TempFolder);
+        CleanTemp();
+        var when = now ?? DateTime.Now;
+        var stamp = when.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+        var save = s.SaveAs is "pdf" or "both" ? s.SaveAs : "photo";
+        string image = "", pdf = "", temp = "";
+        var source = "";
+        try
+        {
+            if (save != "pdf")
+            {
+                image = Paths.Unique(System.IO.Path.Combine(folder, $"SS_{stamp}_image.png"));
+                await Task.Run(() => Engine.SaveImage(picture, image, new ConvertOptions("PNG", 100, new Resize())));
+                source = image;
+            }
+            else
+            {
+                // PDF only: the picture is needed just to make the PDF and is removed again.
+                temp = System.IO.Path.Combine(TempFolder, $"shot-{Guid.NewGuid():N}.png");
+                await Task.Run(() => Engine.SaveImage(picture, temp, new ConvertOptions("PNG", 100, new Resize())));
+                source = temp;
+            }
+            string? copyPdf = null;
+            if (save != "photo") { pdf = await PdfAsync(source, folder, when, s); copyPdf = pdf; }
+            else if (s.CopyScreenshot && s.CopyAs == "pdf") copyPdf = await PdfAsync(source, TempFolder, when, s);
+            return new ShotResult(new ShotEntry { Image = image, Pdf = pdf, When = when }, copyPdf);
+        }
+        finally { if (temp.Length > 0) { try { File.Delete(temp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } } }
+    }
+
+    static void CleanTemp()
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(TempFolder))
+                if (File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddDays(-1)) File.Delete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }
 
