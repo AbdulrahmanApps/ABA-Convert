@@ -267,6 +267,26 @@ public static class Engine
         return pages;
     }
 
+    /// <summary>The first page of a PDF at its own pixel size (a screenshot's PDF gives back exactly its picture's size).</summary>
+    public static async Task<BitmapSource> LoadPdfPageAsync(string path)
+    {
+        var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(System.IO.Path.GetFullPath(path));
+        var pdf = await Windows.Data.Pdf.PdfDocument.LoadFromFileAsync(file);
+        using var page = pdf.GetPage(0);
+        using var mem = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var options = new Windows.Data.Pdf.PdfPageRenderOptions { DestinationWidth = (uint)Math.Clamp(Math.Round(page.Size.Width), 1, 12000) };
+        await page.RenderToStreamAsync(mem, options);
+        mem.Seek(0);
+        using var reader = new Windows.Storage.Streams.DataReader(mem.GetInputStreamAt(0));
+        await reader.LoadAsync((uint)mem.Size);
+        var bytes = new byte[(int)mem.Size];
+        reader.ReadBytes(bytes);
+        using var ms = new MemoryStream(bytes);
+        var frame = BitmapFrame.Create(ms, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        frame.Freeze();
+        return frame;
+    }
+
     static async IAsyncEnumerable<BitmapSource> PdfPages(string path)
     {
         var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(System.IO.Path.GetFullPath(path));

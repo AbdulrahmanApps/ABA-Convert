@@ -1,0 +1,38 @@
+<Window x:Class="ABAConvert.ShotEditorWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Edit screenshot" Icon="app.ico" Width="920" Height="680" MinWidth="720" MinHeight="480" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource Page}" Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
+  <Grid x:Name="Root" Background="{StaticResource Page}">
+    <Grid Margin="18">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <WrapPanel Margin="0,0,0,4">
+        <RadioButton x:Name="CropTool" Style="{StaticResource Chip}" GroupName="tool" Content="Crop" Tag="crop" Click="ToolPicked"/>
+        <RadioButton x:Name="HighlightTool" Style="{StaticResource Chip}" GroupName="tool" Content="Highlight" Tag="highlight" Click="ToolPicked" IsChecked="True"/>
+        <RadioButton x:Name="TextTool" Style="{StaticResource Chip}" GroupName="tool" Content="Text" Tag="text" Click="ToolPicked"/>
+        <StackPanel x:Name="Swatches" Orientation="Horizontal" Margin="10,0,0,8"/>
+        <StackPanel x:Name="Sizes" Orientation="Horizontal" Margin="10,0,0,0">
+          <RadioButton x:Name="SmallText" Style="{StaticResource Chip}" GroupName="size" Content="Small" Tag="1" Click="SizePicked"/>
+          <RadioButton x:Name="MediumText" Style="{StaticResource Chip}" GroupName="size" Content="Medium" Tag="1.6" Click="SizePicked" IsChecked="True"/>
+          <RadioButton x:Name="LargeText" Style="{StaticResource Chip}" GroupName="size" Content="Large" Tag="2.6" Click="SizePicked"/>
+        </StackPanel>
+        <Button x:Name="UndoButton" Content="Undo" Click="Undo" Margin="10,0,0,8"/>
+      </WrapPanel>
+      <Border Grid.Row="1" Style="{StaticResource Card}">
+        <Viewbox x:Name="Fit" StretchDirection="DownOnly" FlowDirection="LeftToRight">
+          <Grid>
+            <Image x:Name="Preview" Stretch="Fill"/>
+            <Canvas x:Name="Overlay" Background="Transparent" Cursor="Cross" MouseLeftButtonDown="StartDrag" MouseMove="Drag" MouseLeftButtonUp="EndDrag">
+              <Rectangle x:Name="Selection" Visibility="Collapsed"/>
+              <TextBox x:Name="Writer" Visibility="Collapsed" MinWidth="60" AcceptsReturn="True" Padding="0" BorderThickness="1" BorderBrush="{StaticResource Accent}" Background="#88FFFFFF" FontFamily="Segoe UI" FontWeight="SemiBold" PreviewKeyDown="WriterKey"/>
+            </Canvas>
+          </Grid>
+        </Viewbox>
+      </Border>
+      <DockPanel Grid.Row="2">
+        <Button DockPanel.Dock="Right" x:Name="SaveButton" Style="{StaticResource Primary}" Content="Save" Click="Save" Padding="26,8"/>
+        <Button DockPanel.Dock="Right" x:Name="CopyButton" Content="Save as copy" Click="SaveCopy" Margin="0,0,8,0"/>
+        <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" Click="CancelClicked" Margin="0,0,8,0"/>
+        <TextBlock x:Name="Info" Style="{StaticResource Hint}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,14,0"/>
+      </DockPanel>
+    </Grid>
+  </Grid>
+</Window>

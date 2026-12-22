@@ -242,6 +242,66 @@ static class SelfTest
             Check(fresh.CopyAs == "photo" && fresh.SaveAs == "photo" && fresh.DockedSections.Count == 0, "defaults");
         });
 
+        await Test("screenshot editor: crop, highlight, text", () =>
+        {
+            byte[] At(BitmapSource img, int x, int y)
+            {
+                var px = new byte[4];
+                new FormatConvertedBitmap(img, PixelFormats.Bgra32, null, 0).CopyPixels(new Int32Rect(x, y, 1, 1), px, 4, 0);
+                return px;
+            }
+            var white = Enumerable.Repeat((byte)255, 400 * 300 * 4).ToArray();
+            var paper = BitmapSource.Create(400, 300, 96, 96, PixelFormats.Bgra32, null, white, 400 * 4);
+            var yellow = Color.FromRgb(255, 242, 58);
+
+            var cut = ShotEdits.Render(paper, [new CropEdit(new Int32Rect(10, 20, 200, 100))]);
+            Check(cut.PixelWidth == 200 && cut.PixelHeight == 100, "crop size");
+            var marked = ShotEdits.Render(paper, [new HighlightEdit(new Int32Rect(50, 50, 100, 40), yellow)]);
+            Check(At(marked, 60, 60).SequenceEqual(new byte[] { 58, 242, 255, 255 }) && At(marked, 10, 10).SequenceEqual(new byte[] { 255, 255, 255, 255 }), "highlight");
+            var outside = ShotEdits.Render(paper, [new HighlightEdit(new Int32Rect(390, 290, 100, 100), yellow), new CropEdit(new Int32Rect(500, 500, 10, 10))]);
+            Check(outside.PixelWidth == 400 && At(outside, 399, 299)[0] == 58, "areas past the edge");
+
+            // Text starts where the person clicked, in both directions.
+            foreach (var word in new[] { "Hello", "مرحبا" })
+            {
+                var written = ShotEdits.Render(paper, [new TextEdit(new Point(120, 100), word, 32, Colors.Black)]);
+                var inked = new List<int>();
+                for (int x = 0; x < 400; x += 2) for (int y = 100; y < 150; y += 2) if (At(written, x, y)[0] < 128) inked.Add(x);
+                Check(inked.Count > 0 && inked.Min() >= 118 && inked.Max() < 260, $"text place for {word}: {(inked.Count > 0 ? $"{inked.Min()}-{inked.Max()}" : "nothing drawn")}");
+            }
+            return Task.CompletedTask;
+        });
+
+        await Test("screenshot editor saves over the screenshot or as a copy", async () =>
+        {
+            var settings = new Settings { DefaultFolder = Path.Combine(work, "edit"), SaveAs = "both", CopyScreenshot = false };
+            var entry = (await Screenshots.TakeAsync(Picture(300, 200), settings)).Entry;
+            var editor = new ShotEditorWindow(entry, await ShotEdits.LoadAsync(entry), settings);
+            editor.Show();
+            editor.Add(new CropEdit(new Int32Rect(0, 0, 150, 100)));
+            editor.Add(new HighlightEdit(new Int32Rect(5, 5, 50, 20), Color.FromRgb(255, 242, 58)));
+            editor.UndoLast();
+            editor.SelectTool("text");
+            editor.StartText(new Point(10, 10));
+            editor.Writer.Text = "Note";
+            Check(await editor.SaveAsync(false), "not saved");
+            Check(ReferenceEquals(editor.Result, entry) && Engine.Load(entry.Image).PixelWidth == 150, "image not replaced");
+            var page = await Engine.LoadPdfPageAsync(entry.Pdf);
+            Check(Math.Abs(page.PixelWidth - 150) <= 1 && Math.Abs(page.PixelHeight - 100) <= 1, $"PDF not replaced: {page.PixelWidth}x{page.PixelHeight}");
+            Check(Directory.GetFiles(Screenshots.Folder(settings), "*.tmp").Length == 0, "temporary file left");
+
+            var copy = await ShotEdits.SaveAsync(entry, ShotEdits.Render(Engine.Load(entry.Image), [new CropEdit(new Int32Rect(0, 0, 80, 60))]), settings, true);
+            Check(copy.Image != entry.Image && File.Exists(copy.Image) && File.Exists(copy.Pdf) && Engine.Load(copy.Image).PixelWidth == 80 && Engine.Load(entry.Image).PixelWidth == 150, "copy");
+
+            // A screenshot saved only as PDF can be edited too.
+            settings.SaveAs = "pdf";
+            var only = (await Screenshots.TakeAsync(Picture(300, 200), settings)).Entry;
+            var loaded = await ShotEdits.LoadAsync(only);
+            Check(Math.Abs(loaded.PixelWidth - 300) <= 1, $"PDF page size {loaded.PixelWidth}");
+            var changed = await ShotEdits.SaveAsync(only, ShotEdits.Render(loaded, [new CropEdit(new Int32Rect(0, 0, 100, 100))]), settings, false);
+            Check(changed.Image == "" && Math.Abs((await Engine.LoadPdfPageAsync(changed.Pdf)).PixelWidth - 100) <= 1, "PDF-only edit");
+        });
+
         await Test("the screen can be copied and an area chosen", () =>
         {
             // The real screen copy is only measured here, never saved.
@@ -301,6 +361,14 @@ static class SelfTest
             Check(sections.All(x => x.IsExpanded) && Store.LoadSettings().DockedSections.Count == 0, "opening was not kept");
             second.Show("screenshots");
             await Shot(second.Root, "10-screenshots");
+            var sample = new ShotEntry { Image = png, When = DateTime.Now };
+            var shotEditor = new ShotEditorWindow(sample, Engine.Load(png), Store.LoadSettings());
+            shotEditor.Show();
+            var sw = Engine.Load(png).PixelWidth; var sh = Engine.Load(png).PixelHeight;
+            shotEditor.Add(new HighlightEdit(new Int32Rect(sw / 10, sh / 5, sw / 2, sh / 6), Color.FromRgb(255, 242, 58)));
+            shotEditor.Add(new TextEdit(new Point(sw / 10, sh / 2), "Note", sh / 10.0, Color.FromRgb(220, 38, 38)));
+            await Shot(shotEditor.Root, "15-shot-editor");
+            shotEditor.Discard();
             second.Show("settings");
             var editor = new EditorWindow(png, new ImageEdit());
             editor.Show();

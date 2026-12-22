@@ -227,6 +227,38 @@ public partial class MainWindow : Window
         return b;
     }
 
+    /// <summary>A small button with three lines that opens a menu of the less common actions.</summary>
+    Button OptionsButton(params (string Text, Action Click, bool Enabled)[] items)
+    {
+        var menu = new ContextMenu { FlowDirection = FlowDirection };
+        foreach (var (text, click, enabled) in items)
+        {
+            var item = new MenuItem { Header = text, IsEnabled = enabled };
+            item.Click += (_, _) => click();
+            menu.Items.Add(item);
+        }
+        Button button = null!;
+        button = SmallButton("\u2630", () => { menu.PlacementTarget = button; menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; menu.IsOpen = true; });
+        button.ContextMenu = menu;
+        button.ToolTip = Lang.T("Options");
+        System.Windows.Automation.AutomationProperties.SetName(button, Lang.T("Options"));
+        return button;
+    }
+
+    async void EditShot(ShotEntry entry)
+    {
+        try
+        {
+            var picture = await ShotEdits.LoadAsync(entry);
+            var editor = new ShotEditorWindow(entry, picture, settings) { Owner = this };
+            editor.ShowDialog();
+            if (editor.Result is not { } result) return;
+            if (!ReferenceEquals(result, entry)) shots.Insert(0, result);
+            SaveShots(); RefreshShots();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { MessageBox.Show(this, ex.Message, Lang.T("Edit screenshot")); }
+    }
+
     Border Row(UIElement picture, string title, string detail, bool actionsBelow, params Button[] buttons)
     {
         var dock = new DockPanel();
@@ -654,17 +686,18 @@ public partial class MainWindow : Window
             try { picture = hasImage ? new Image { Source = Engine.Load(entry.Image, 96), Stretch = Stretch.Uniform } : Label(pdfOnly ? "PDF" : "PNG"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or FileFormatException or ArgumentException or OverflowException or System.Runtime.InteropServices.COMException) { picture = Label("PNG"); }
             var openImage = SmallButton(Lang.T("Open image"), () => Open(entry.Image), true);
-            var openPdf = hasPdf ? SmallButton(Lang.T("Open PDF"), () => Open(entry.Pdf)) : SmallButton(Lang.T("Make PDF"), () => MakePdf(entry));
-            var reveal = SmallButton(Lang.T("Show in folder"), () => Reveal(hasImage ? entry.Image : entry.Pdf));
-            var delete = SmallButton(Lang.T("Delete file"), () => DeleteShot(entry));
-            var remove = SmallButton(Lang.T("Remove"), () => { shots.Remove(entry); SaveShots(); RefreshShots(); });
-            remove.ToolTip = Lang.T("Remove from the list (keeps the files)");
-            openImage.IsEnabled = hasImage; openPdf.IsEnabled = hasPdf || hasImage; reveal.IsEnabled = delete.IsEnabled = hasImage || hasPdf;
+            var openPdf = hasPdf ? SmallButton(Lang.T("Open PDF"), () => Open(entry.Pdf), pdfOnly) : SmallButton(Lang.T("Make PDF"), () => MakePdf(entry));
+            var edit = SmallButton(Lang.T("Edit"), () => EditShot(entry));
+            var options = OptionsButton(
+                (Lang.T("Show in folder"), () => Reveal(hasImage ? entry.Image : entry.Pdf), hasImage || hasPdf),
+                (Lang.T("Remove from list"), () => { shots.Remove(entry); SaveShots(); RefreshShots(); }, true),
+                (Lang.T("Delete file"), () => DeleteShot(entry), hasImage || hasPdf));
+            openImage.IsEnabled = hasImage; openPdf.IsEnabled = hasPdf || hasImage; edit.IsEnabled = pdfOnly ? hasPdf : hasImage;
             var main = pdfOnly ? entry.Pdf : entry.Image;
             var detail = $"{entry.When:g}  •  {(File.Exists(main) ? Size(main) : Lang.T("File moved or deleted"))}";
             var row = pdfOnly
-                ? Row(picture, Path.GetFileName(main), detail, true, openPdf, reveal, delete, remove)
-                : Row(picture, Path.GetFileName(main), detail, true, openImage, openPdf, reveal, delete, remove);
+                ? Row(picture, Path.GetFileName(main), detail, true, openPdf, edit, options)
+                : Row(picture, Path.GetFileName(main), detail, true, openImage, edit, openPdf, options);
             row.ToolTip = main;
             ShotsList.Items.Add(row);
         }
