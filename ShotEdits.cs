@@ -120,6 +120,7 @@ public static class ShotEdits
         try
         {
             Engine.SaveImage(picture, temp, new ConvertOptions(format, quality, new Resize()));
+            DownloadWatcher.WroteOurselves(dest);
             File.Move(temp, dest, true);
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }

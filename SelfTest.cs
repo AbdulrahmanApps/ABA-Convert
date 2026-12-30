@@ -302,6 +302,37 @@ static class SelfTest
             Check(changed.Image == "" && Math.Abs((await Engine.LoadPdfPageAsync(changed.Pdf)).PixelWidth - 100) <= 1, "PDF-only edit");
         });
 
+        await Test("new PDF downloads are noticed once finished", async () =>
+        {
+            var folder = Path.Combine(work, "downloads");
+            Directory.CreateDirectory(folder);
+            var seen = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            using var watch = new DownloadWatcher(folder, seen.Enqueue);
+            var body = Encoding.ASCII.GetBytes("%PDF-1.4 test");
+
+            // The way browsers do it: a temporary name, renamed when complete.
+            var part = Path.Combine(folder, "a.pdf.crdownload");
+            File.WriteAllBytes(part, body);
+            File.Move(part, Path.Combine(folder, "a.pdf"));
+            // Written slowly under its final name: not reported while still open.
+            var slow = Path.Combine(folder, "b.pdf");
+            using (var file = new FileStream(slow, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
+            {
+                file.Write(body); file.Flush();
+                await Task.Delay(2500);
+                Check(!seen.Contains(slow), "reported while still downloading");
+            }
+            File.WriteAllText(Path.Combine(folder, "not-really.pdf"), "hello");
+            File.WriteAllBytes(Path.Combine(folder, "c.txt"), body);
+            var own = Path.Combine(folder, "own.pdf");
+            DownloadWatcher.WroteOurselves(own);
+            File.WriteAllBytes(own, body);
+            await Task.Delay(3500);
+            var names = seen.Select(Path.GetFileName).Order().ToArray();
+            Check(names.SequenceEqual(["a.pdf", "b.pdf"]), "reported: " + string.Join(",", names));
+            Check(new Settings().CopyDownloadedPdfs && Directory.Exists(Path.GetDirectoryName(DownloadWatcher.DefaultFolder())), "defaults");
+        });
+
         await Test("the screen can be copied and an area chosen", () =>
         {
             // The real screen copy is only measured here, never saved.
@@ -353,9 +384,9 @@ static class SelfTest
             await Shot(second.Root, "12-settings-bottom");
             second.SettingsPage.ScrollToHome();
             var sections = second.SettingsStack.Children.OfType<System.Windows.Controls.Expander>().ToList();
-            Check(sections.Count == 6 && sections.All(x => x.IsExpanded), "settings sections should all start open");
+            Check(sections.Count == 7 && sections.All(x => x.IsExpanded), "settings sections should all start open");
             second.SetSections(false);
-            Check(sections.All(x => !x.IsExpanded) && Store.LoadSettings().DockedSections.Count == 6, "docking was not kept");
+            Check(sections.All(x => !x.IsExpanded) && Store.LoadSettings().DockedSections.Count == 7, "docking was not kept");
             await Shot(second.Root, "14-settings-docked");
             second.SetSections(true);
             Check(sections.All(x => x.IsExpanded) && Store.LoadSettings().DockedSections.Count == 0, "opening was not kept");

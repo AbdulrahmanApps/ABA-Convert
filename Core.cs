@@ -20,6 +20,8 @@ public class Settings
     public string CopyAs { get; set; } = "photo";
     /// <summary>What is saved after a screenshot: "photo", "pdf" or "both".</summary>
     public string SaveAs { get; set; } = "photo";
+    /// <summary>Copy each PDF that lands in the Downloads folder to the clipboard.</summary>
+    public bool CopyDownloadedPdfs { get; set; } = true;
     /// <summary>Settings sections that are docked (closed). Empty means all are open.</summary>
     public List<string> DockedSections { get; set; } = new();
     public bool KeepInTray { get; set; } = true;
@@ -85,6 +87,7 @@ public static class PdfWriter
 {
     public static void Write(string dest, IReadOnlyList<JpegPage> pages)
     {
+        DownloadWatcher.WroteOurselves(dest);
         using var fs = new FileStream(dest, FileMode.CreateNew);
         var offsets = new List<long>();
         void W(string s) => fs.Write(Encoding.ASCII.GetBytes(s));

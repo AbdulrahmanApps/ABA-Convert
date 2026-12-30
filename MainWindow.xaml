@@ -177,6 +177,13 @@
             <TextBlock Style="{StaticResource Hint}" Text="The screenshot key works while ABA Convert is running, including in the tray." Margin="0,2,0,0"/>
           </StackPanel>
         </Expander>
+        <Expander Style="{StaticResource Section}" Tag="downloads" Expanded="SectionToggled" Collapsed="SectionToggled">
+          <Expander.Header><TextBlock Style="{StaticResource Heading}" Text="Downloads"/></Expander.Header>
+          <StackPanel>
+            <CheckBox x:Name="DownloadCheck" Style="{StaticResource Switch}" Content="Copy new PDF downloads to the clipboard" Click="DownloadSettingChanged"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Each new PDF in your Downloads folder is copied, ready to paste. Works while ABA Convert is running, including in the tray." Margin="0,10,0,0"/>
+          </StackPanel>
+        </Expander>
         <Expander Style="{StaticResource Section}" Tag="background" Expanded="SectionToggled" Collapsed="SectionToggled">
           <Expander.Header><TextBlock Style="{StaticResource Heading}" Text="Background"/></Expander.Header>
           <StackPanel>
