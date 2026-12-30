@@ -5,18 +5,26 @@ namespace ABAConvert;
 
 public partial class MainWindow
 {
-    DownloadWatcher? downloads;
+    readonly List<DownloadWatcher> downloads = new();
     readonly List<string> arrived = new();
     DateTime lastArrival;
 
-    /// <summary>Starts or stops watching the Downloads folder, as the setting says.</summary>
+    /// <summary>Starts or stops watching for new PDFs, as the setting says.</summary>
     void ApplyDownloadWatch()
     {
-        downloads?.Dispose();
-        downloads = null;
+        StopDownloadWatch();
         if (!settings.CopyDownloadedPdfs) return;
-        try { downloads = new DownloadWatcher(DownloadWatcher.DefaultFolder(), path => Dispatcher.BeginInvoke(() => CopyDownload(path))); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
+        foreach (var folder in DownloadWatcher.Folders(settings.DefaultFolder))
+        {
+            try { downloads.Add(new DownloadWatcher(folder, path => Dispatcher.BeginInvoke(() => CopyDownload(path)))); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
+        }
+    }
+
+    void StopDownloadWatch()
+    {
+        foreach (var watcher in downloads) watcher.Dispose();
+        downloads.Clear();
     }
 
     void DownloadSettingChanged(object sender, RoutedEventArgs e)

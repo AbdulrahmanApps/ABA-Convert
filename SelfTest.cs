@@ -327,9 +327,14 @@ static class SelfTest
             var own = Path.Combine(folder, "own.pdf");
             DownloadWatcher.WroteOurselves(own);
             File.WriteAllBytes(own, body);
+            // Saved into a subfolder, and converted by the app itself: both count.
+            var sub = Directory.CreateDirectory(Path.Combine(folder, "sub")).FullName;
+            File.WriteAllBytes(Path.Combine(sub, "d.pdf"), body);
+            Engine.SaveImage(Picture(40, 30), Path.Combine(folder, "e.pdf"), new ConvertOptions("PDF", 80, new Resize()));
             await Task.Delay(3500);
             var names = seen.Select(Path.GetFileName).Order().ToArray();
-            Check(names.SequenceEqual(["a.pdf", "b.pdf"]), "reported: " + string.Join(",", names));
+            Check(names.SequenceEqual(["a.pdf", "b.pdf", "d.pdf", "e.pdf"]), "reported: " + string.Join(",", names));
+            Check(DownloadWatcher.Roots([sub, folder, folder + "\\", ""]).Count == 1, "nested folders watched twice");
             Check(new Settings().CopyDownloadedPdfs && Directory.Exists(Path.GetDirectoryName(DownloadWatcher.DefaultFolder())), "defaults");
         });
 

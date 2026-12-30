@@ -89,7 +89,7 @@ public partial class MainWindow : Window
             if (running == null) return;
             running.Cancel(); e.Cancel = true; Status.Text = Lang.T("Cancelling. Close the window again in a moment.");
         };
-        Closed += (_, _) => { downloads?.Dispose(); hotkeys.Dispose(); foreach (var q in queue) DeleteTemporary(q); };
+        Closed += (_, _) => { StopDownloadWatch(); hotkeys.Dispose(); foreach (var q in queue) DeleteTemporary(q); };
         var credit = Credit.Create();
         credit.FlowDirection = FlowDirection.LeftToRight;
         SettingsStack.Children.Add(credit);
@@ -771,7 +771,7 @@ public partial class MainWindow : Window
         var pick = new OpenFolderDialog { Title = Lang.T("Default save location") };
         if (pick.ShowDialog(this) != true) return;
         settings.DefaultFolder = FolderBox.Text = pick.FolderName;
-        SaveSettings(); RefreshExtras();
+        SaveSettings(); RefreshExtras(); ApplyDownloadWatch();
     }
 
     void OpenDefaultFolder(object sender, RoutedEventArgs e)

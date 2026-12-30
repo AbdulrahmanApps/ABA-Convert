@@ -260,6 +260,7 @@ public static class Screenshots
         var code = new string(Enumerable.Range(0, 4).Select(_ => Letters[Random.Shared.Next(Letters.Length)]).ToArray());
         var pdf = Paths.Unique(System.IO.Path.Combine(folder, $"SS_{stamp}-{code}_pdf.pdf"));
         var quality = (int)Math.Clamp(s.Quality, 10, 100);
+        DownloadWatcher.WroteOurselves(pdf);
         await Task.Run(() => Engine.ConvertAsync(new ConvertItem(image, FileKind.Image, new ImageEdit()), pdf, new ConvertOptions("PDF", quality, new Resize()), CancellationToken.None));
         return pdf;
     }
